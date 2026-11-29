@@ -2,7 +2,7 @@
 name = "noteplay"
 version = "0.2.1"
 edition = "2024"
-description = "A Rust crate that generates audio from notes and musical sequences, supporting tempo scheduling and custom QMid serialization for music playback in Rust applications."
+description = "A Rust library for note parsing, beat-based arrangement, MIDI timbre playback and QMid serialization."
 license = "MIT"
 repository = "https://github.com/FishgameStudio/noteplay"
 readme = "README.md"

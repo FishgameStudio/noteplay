@@ -38,19 +38,52 @@
 )]
 #![allow(clippy::redundant_pub_crate)]
 
-//! # Noteplay: Note & Midi Player for Rust
+//! # Noteplay: musical notes, arrangements, and playback for Rust
 //!
-//! **Noteplay** is a Rust crate for turning
-//! musical notes and simple arrangements into
-//! sound. It can play individual notes through
-//! the system's default audio output, schedule
-//! notes together into chords and sequences, and
-//! play short songs at a chosen tempo. It's
-//! intended as a straightforward starting point
-//! for adding musical playback to Rust projects -
-//! not as a full digital audio workstation.
+//! `noteplay` converts scientific-pitch notation and frequencies into audio,
+//! provides beat-based MIDI-like event structures, and serializes arrangements
+//! in its compact `QMid` binary format.
 //!
-//! View the documentation [here](https://docs.rs/noteplay/latest/noteplay).
+//! ## Main capabilities
+//!
+//! - [`core::NotePlayer`] plays notes through the default audio output. It uses
+//!   a sine wave for [`Timbre::Default`](soundfont::Timbre::Default) and a
+//!   loaded `SoundFont` for GM instrument timbres.
+//! - [`core`] contains note parsing, frequency conversion, semitone conversion,
+//!   tempo, and frequency types.
+//! - [`midi`] contains runtime and const/static arrangement types, playback,
+//!   macros, metadata, track merging helpers, and `QMid` serialization.
+//! - [`soundfont`] loads `SoundFont` 2 data and exposes GM Level 1 timbres.
+//! - [`utils`] provides chord parsing and convenient file helpers.
+//! - [`prelude`] exports commonly used types and functions for quick imports.
+//! - [`songs`] and [`builtin_sf2`] are available with the `songs` and `sf2`
+//!   features respectively. The `full` feature enables both.
+//!
+//! ## Quick example
+//!
+//! ```no_run
+// Play a built-in song
+//! use noteplay::builtin_sf2::TIMGM6MB;
+//! use noteplay::core::NotePlayer;
+//! use noteplay::midi::*;
+//! use noteplay::songs::*;
+//!
+//! fn main() -> Result<(), Box<dyn std::error::Error>> {
+//!     let mut np = NotePlayer::new()?;
+//!     np.set_soundfont_from_bytes(TIMGM6MB)?;
+//!     MidiPlayer::play(&SILENT_NIGHT.to_runtime(), &mut np);
+//!     Ok(())
+//! }
+//! ```
+//!
+//! ## Feature selection
+//!
+//! - No features: core playback, chord utilities, MIDI types, and `QMid` support.
+//! - `songs`: built-in note arrangements.
+//! - `sf2`: bundled `TIMGM6MB` `SoundFont` data.
+//! - `full`: enables `songs` and `sf2`.
+//!
+//! View the [crate documentation](https://docs.rs/noteplay/latest/noteplay).
 
 #[doc = include_str!("../README.md")]
 #[cfg(doctest)]
