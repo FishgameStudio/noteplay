@@ -1,5 +1,53 @@
 # Changelog
 
+All notable changes to this project will be documented in this file.
+
+## [0.3.0] - 2026-11-29
+
+### Added
+- New `Event::TempoChange` / `EventRaw::TempoChange` event variant for mid-sequence tempo updates
+- `tempo_change!` and `tempo_change_const!` macros for runtime and const tempo change events
+- `merge_two_midi` utility to stack two MIDI tracks (requires matching tempo + metadata)
+- New `examples/serialization.rs` demonstrating QMid serialization and file export
+- Python CI job (`python-test`) running pytest on Windows
+- `scripts/check_missing_doctest.py`: scan Rust sources for public functions / exported macros without doctest code fences
+- `scripts/test_doctest_check.py`: unit tests for the doctest linter
+- `scripts/.gitignore` for Python build artifacts
+- Many doctest examples across core, MIDI, fixed-string, player, and utility APIs
+- Additional error variant `MergeMidi` and `NotNormalEvent`
+- `NormalEvent` / `NormalEventRaw` wrapper types, plus `get_normal()` / `get_normal_unchecked()` helpers
+- More `const fn` conversions for `Frequency`, `Tempo`, many constructor and accessor methods
+- Extra validation and bounds checks in `note2freq`, `note2semi`, `is_valid_note`, and QMid deserialization
+
+### Changed
+
+- Bump crate version to `0.3.0`; QMid format version to `0x0004`
+- Rework `Event` and `EventRaw` from plain structs to enums supporting normal events and tempo changes
+- Refactor QMid binary layout: each event is prefixed with a type byte, with separate payload formats
+- Rewrite `note2freq` and `is_valid_note` parsing logic using byte iteration, safer octave handling and overflow checks
+- Move `utils` from `src/midi/utils.rs` into top-level `src/utils/mod.rs`
+- Update crate-level docs, README description, feature table, and getting-started example
+- Update CONTRIBUTING.md: add doctest requirement, switch `gimoji` → `gitmoji2`
+- Adjust lint set in `lib.rs`: reorganize deny/warn clippy and rustdoc lints
+- Update `midi!` / `midi_const!` macro syntax to support named metadata fields (`Name = ...`, etc.)
+- Update `FixedString::to_utf8` to correctly detect trailing nulls
+- Midi playback loop respects `TempoChange` events and updates `sec_per_beat` dynamically
+- Adjust all tests to destructure `Event::Normal` after the enum refactor
+- Update the example in README from Birthday Song to `SILENT_NIGHT`
+- Mark `play_music` example with `required-features = ["full"]` and `serialization` example with `required-features = ["songs"]`
+- `.gitignore`: add `.pytest_cache`
+
+### Fixed
+
+- Hardened QMid deserializer against truncated input, mismatched event counts, invalid floats and velocity ranges
+- Fixed remaining panics / unchecked paths in chord parser and MIDI validation
+- Fixed `FixedString` trailing null detection
+
+### Removed
+
+- Old flat `Event` struct without enum dispatch
+- Unused internal `midi::utils` re-export
+
 # [0.2.1] - 2026-11-21
 
 ### Added
