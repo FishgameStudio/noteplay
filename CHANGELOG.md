@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.3.1] - 2026-11-29
+
+### Changed
+
+- Extract the built-in TimGM6mb SF2 soundfont into the separate crate `noteplay-sf2`
+- `sf2` feature now pulls `noteplay-sf2` via `dep:` instead of embedding the SF2 file inside noteplay
+- `builtin_sf2` module re-exports `TIMGM6MB` from `noteplay-sf2` under the `sf2` feature
+- Unit test for sample timeline now uses `crate::builtin_sf2::TIMGM6MB`
+
+### Removed
+
+- Delete `assets/TimGM6mb.sf2` from the main crate source tree
+
+### Added
+
+- Add optional dependency `noteplay-sf2 = "0.1.1"`
+
 ## [0.3.0] - 2026-11-29
 
 ### Added
