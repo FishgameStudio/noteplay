@@ -340,7 +340,10 @@ impl Midi {
             } = e
             {
                 for note in notes {
-                    note.0.set_freq_unchecked(note.0.get_freq() * factor);
+                    let freq = note.0.get_freq() * factor;
+                    if freq.is_finite() && freq > 0.0 {
+                        let _ = note.0.set_freq(freq);
+                    }
                 }
             }
         }

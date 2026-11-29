@@ -306,6 +306,7 @@ impl SynthSource {
         }
         let pending_notes = engine.pending_notes.drain(..).collect::<Vec<_>>();
         let Some(synth) = engine.synth.as_mut() else {
+            engine.pending_notes.clear();
             self.buffer.resize(RENDER_FRAMES * 2, 0.0);
             return;
         };

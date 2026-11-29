@@ -15,36 +15,54 @@ use crate::core::types::{Frequency, Semitones};
 /// ```
 #[must_use]
 pub fn note2freq(note: &str) -> Frequency {
-    let note = note.trim().to_ascii_uppercase(); // All uppercase
-    let mut chars = note.chars().peekable();
-    let base = chars
+    let note = note.trim();
+    let mut bytes = note.bytes();
+    let base = bytes
         .next()
         .expect("Invalid note format: unexpected end while parsing base");
+    let base = base.to_ascii_uppercase();
+    let semitone = match base {
+        b'C' => 0,
+        b'D' => 2,
+        b'E' => 4,
+        b'F' => 5,
+        b'G' => 7,
+        b'A' => 9,
+        b'B' => 11,
+        _ => panic!(
+            "Invalid note format: unknown semitone: {}",
+            char::from(base)
+        ),
+    };
     let mut alter = 0;
-    if chars.peek() == Some(&'#') || chars.peek() == Some(&'B') {
-        let c = chars
-            .next()
-            .expect("Invalid note format: unexpected end while parsing accidental");
-        if c == '#' {
-            alter = 1;
-        } else if c == 'B' {
-            alter = -1;
+    let mut octave = 0_i32;
+    let mut saw_octave = false;
+    let mut saw_accidental = false;
+    for byte in bytes {
+        match byte {
+            b'#' if !saw_octave && !saw_accidental => {
+                saw_accidental = true;
+                alter = 1;
+            }
+            b'b' | b'B' if !saw_octave && !saw_accidental => {
+                saw_accidental = true;
+                alter = -1;
+            }
+            b'0'..=b'9' => {
+                saw_octave = true;
+                octave = octave
+                    .checked_mul(10)
+                    .and_then(|value| value.checked_add(i32::from(byte - b'0')))
+                    .expect("Invalid note format: octave is out of range");
+            }
+            _ => panic!("Invalid note format: failed to parse octave"),
         }
     }
-    let oct_str: String = chars.collect();
-    let octave: i32 = oct_str
-        .parse()
-        .expect("Invalid note format: failed to parse octave");
-    let semitone = match base {
-        'C' => 0,
-        'D' => 2,
-        'E' => 4,
-        'F' => 5,
-        'G' => 7,
-        'A' => 9,
-        'B' => 11,
-        semitone => panic!("Invalid note format: unknown semitone: {semitone}"),
-    };
+    assert!(saw_octave, "Invalid note format: failed to parse octave");
+    assert!(
+        octave >= 0,
+        "Invalid note format: octave must not be negative"
+    );
     let n = semitone + alter;
     let total = n + (octave - 4) * 12 - 9;
 
@@ -141,32 +159,37 @@ pub fn semi2freq(semi: Semitones) -> Frequency {
 /// ```
 #[must_use]
 pub fn is_valid_note(note: &str) -> bool {
-    let note = note.trim().to_ascii_uppercase();
-    let mut chars = note.chars().peekable();
-
-    // Base mute be C/D/E/F/G/A/B
-    let _base = match chars.next() {
-        Some(c @ ('C' | 'D' | 'E' | 'F' | 'G' | 'A' | 'B')) => c,
-        _ => return false,
+    let note = note.trim();
+    let mut bytes = note.bytes();
+    let Some(base) = bytes.next().map(|byte| byte.to_ascii_uppercase()) else {
+        return false;
     };
-
-    // Diacritical marks #/b
-    if let Some(&ch) = chars.peek()
-        && (ch == '#' || ch == 'B')
-    {
-        chars.next();
-    }
-
-    // The rest must be numbers (octaves) and cannot be empty
-    let oct_str: String = chars.collect();
-    if oct_str.is_empty() {
+    if !matches!(base, b'C' | b'D' | b'E' | b'F' | b'G' | b'A' | b'B') {
         return false;
     }
-    if oct_str.parse::<i32>().is_err() {
-        return false;
+    let mut saw_octave = false;
+    let mut saw_accidental = false;
+    let mut octave_overflow = false;
+    let mut octave = 0_i32;
+    for byte in bytes {
+        match byte {
+            b'#' | b'b' | b'B' if !saw_octave && !saw_accidental => {
+                saw_accidental = true;
+            }
+            b'0'..=b'9' => {
+                saw_octave = true;
+                octave = octave
+                    .checked_mul(10)
+                    .and_then(|value| value.checked_add(i32::from(byte - b'0')))
+                    .unwrap_or_else(|| {
+                        octave_overflow = true;
+                        0
+                    });
+            }
+            _ => return false,
+        }
     }
-
-    true
+    saw_octave && !octave_overflow && octave >= 0
 }
 
 #[cfg(test)]

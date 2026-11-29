@@ -21,6 +21,12 @@ doc = true
 [[example]]
 name = "play_music"
 path = "examples/play_music.rs"
+required-features = ["full"]
+
+[[example]]
+name = "serialization"
+path = "examples/serialization.rs"
+required-features = ["songs"]
 
 [dependencies]
 num_enum = "0.7.6"

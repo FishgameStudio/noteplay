@@ -55,8 +55,39 @@ impl MidiPlayer {
     /// # }
     /// ```
     pub fn play(midi: &Midi, np: &mut NotePlayer) {
-        assert!(midi.tempo.get_tempo() > 20.0, "Tempo too low");
+        assert!(
+            midi.tempo.get_tempo() > 0.0 && midi.tempo.get_tempo().is_finite(),
+            "Tempo is invalid"
+        );
         assert!(np.synth.is_ready());
+
+        for event in &midi.events {
+            match event {
+                Event::Normal { notes, delta_beat } => {
+                    assert!(
+                        delta_beat.is_finite() && *delta_beat >= 0.0,
+                        "Delta beat is invalid"
+                    );
+                    for (_, duration, _, velocity) in notes {
+                        assert!(
+                            duration.is_finite() && *duration >= 0.0,
+                            "Note duration is invalid"
+                        );
+                        assert!(
+                            (0..=127).contains(velocity),
+                            "'{}' is not a valid velocity",
+                            velocity
+                        );
+                    }
+                }
+                Event::TempoChange { tempo } => {
+                    assert!(
+                        tempo.get_tempo().is_finite() && tempo.get_tempo() > 0.0,
+                        "Tempo change is invalid"
+                    );
+                }
+            }
+        }
 
         let mut sec_per_beat = 60.0 / midi.tempo.get_tempo();
 

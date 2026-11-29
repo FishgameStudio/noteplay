@@ -33,6 +33,9 @@ pub fn deserialize(bin: Bytes) -> Result<Midi, Error> {
     }
 
     let mut r = Cursor::new(&bin);
+    const fn remaining(r: &Cursor<&Bytes>) -> usize {
+        r.get_ref().len().saturating_sub(r.position() as usize)
+    }
     // Magic number
     let mut magic = [0u8; 4];
     r.read_exact(&mut magic)?;
@@ -57,6 +60,9 @@ pub fn deserialize(bin: Bytes) -> Result<Midi, Error> {
     let mut event_cnt_buf = [0u8; 4];
     r.read_exact(&mut event_cnt_buf)?;
     let event_count = u32::from_le_bytes(event_cnt_buf);
+    if event_count as usize > remaining(&r) {
+        error("Event count exceeds remaining binary data")?;
+    }
     // Song name
     let mut song_name_buf = [0u8; SONG_NAME_LEN * 4];
     r.read_exact(&mut song_name_buf)?;
@@ -81,10 +87,16 @@ pub fn deserialize(bin: Bytes) -> Result<Midi, Error> {
                 let mut delta_buf = [0u8; 4];
                 r.read_exact(&mut delta_buf)?;
                 let delta_beat = f32::from_le_bytes(delta_buf);
+                if !delta_beat.is_finite() || delta_beat < 0.0 {
+                    error(&format!("Invalid delta beat: {delta_beat}"))?;
+                }
 
                 let mut note_cnt_buf = [0u8; 4];
                 r.read_exact(&mut note_cnt_buf)?;
                 let note_count = u32::from_le_bytes(note_cnt_buf);
+                if (note_count as usize).saturating_mul(16) > remaining(&r) {
+                    error("Note count exceeds remaining binary data")?;
+                }
 
                 let mut notes: Vec<Note> = Vec::with_capacity(note_count as usize);
                 for _ in 0..note_count {
@@ -95,6 +107,9 @@ pub fn deserialize(bin: Bytes) -> Result<Midi, Error> {
                     let mut dur_buf = [0u8; 4];
                     r.read_exact(&mut dur_buf)?;
                     let dur = f32::from_le_bytes(dur_buf);
+                    if !dur.is_finite() || dur < 0.0 {
+                        error(&format!("Invalid note duration: {dur}"))?;
+                    }
 
                     let mut timbre_buf = [0u8; 4];
                     r.read_exact(&mut timbre_buf)?;
@@ -104,6 +119,9 @@ pub fn deserialize(bin: Bytes) -> Result<Midi, Error> {
                     let mut velocity_buf = [0u8; 4];
                     r.read_exact(&mut velocity_buf)?;
                     let velocity = i32::from_le_bytes(velocity_buf);
+                    if !(0..=127).contains(&velocity) {
+                        error(&format!("Invalid velocity: {velocity}"))?;
+                    }
 
                     notes.push((Frequency::new(freq)?, dur, timbre, velocity));
                 }

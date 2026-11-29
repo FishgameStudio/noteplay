@@ -2,7 +2,7 @@
 
 use crate::midi::{
     Event,
-    types::{Bytes, MAGIC, Midi, VERSION},
+    types::{Bytes, HEADER_LEN, MAGIC, Midi, VERSION},
 };
 
 /// Serialize a [`Midi`] structure to binary.
@@ -15,7 +15,15 @@ use crate::midi::{
 /// ```
 #[must_use]
 pub fn serialize(midi: &Midi) -> Bytes {
-    let mut buf: Bytes = Vec::new();
+    let event_payload_len: usize = midi
+        .events
+        .iter()
+        .map(|event| match event {
+            Event::Normal { notes, .. } => 1 + 4 + 4 + notes.len().saturating_mul(16),
+            Event::TempoChange { .. } => 5,
+        })
+        .sum();
+    let mut buf: Bytes = Vec::with_capacity(HEADER_LEN + event_payload_len);
 
     /*
      * Header:

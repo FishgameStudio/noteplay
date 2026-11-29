@@ -96,8 +96,12 @@ impl<const N: usize> FixedString<N> {
     #[must_use]
     pub fn to_utf8(&self) -> Vec<u8> {
         let mut out = Vec::new();
-        let end = self.len();
-        for c in &self.buf[0..end] {
+        let end = self
+            .buf
+            .iter()
+            .rposition(|&ch| ch != '\0')
+            .map_or(0, |index| index + 1);
+        for c in &self.buf[..end] {
             let mut tmp = [0u8; 4];
             let s = c.encode_utf8(&mut tmp);
             out.extend_from_slice(s.as_bytes());
