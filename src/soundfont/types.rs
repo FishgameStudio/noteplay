@@ -435,10 +435,9 @@ mod tests {
 
     #[test]
     fn queued_notes_advance_and_release_on_the_sample_timeline() {
-        let soundfont = crate::soundfont::loader::load_soundfont_from_bytes(include_bytes!(
-            "../../assets/TimGM6mb.sf2"
-        ))
-        .unwrap();
+        let soundfont =
+            crate::soundfont::loader::load_soundfont_from_bytes(crate::builtin_sf2::TIMGM6MB)
+                .unwrap();
         let soundfont = Arc::new(soundfont);
         let (synth, settings) =
             crate::soundfont::loader::make_synth(&soundfont, Timbre::AcousticGrandPiano).unwrap();
