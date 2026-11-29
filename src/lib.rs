@@ -65,6 +65,7 @@ pub mod core;
 pub mod midi;
 pub mod prelude;
 pub mod soundfont;
+pub mod utils;
 
 /// Top-level error type for this crate.
 ///

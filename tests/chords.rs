@@ -1,6 +1,6 @@
 use noteplay::Error;
-use noteplay::midi::parse_chord;
 use noteplay::soundfont::Timbre;
+use noteplay::utils::parse_chord;
 
 #[test]
 fn parse_chord_builds_expected_major_and_minor_triads() {
