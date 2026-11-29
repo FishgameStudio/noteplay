@@ -6,7 +6,6 @@ pub(crate) mod macros;
 pub(crate) mod player;
 pub(crate) mod serializer;
 pub(crate) mod types;
-pub(crate) mod utils;
 
 pub use deserializer::deserialize;
 pub use fixed_string::{FixedString, FixedStringParseError};
@@ -17,7 +16,6 @@ pub use types::{
     AUTHOR_LEN, COPYRIGHT_LEN, DEFAULT_META, Event, EventRaw, MAGIC, Midi, MidiMeta, MidiRaw,
     NormalEvent, NormalEventRaw, Note, RawNote, SONG_NAME_LEN, VERSION,
 };
-pub use utils::*;
 
 #[cfg(test)]
 mod tests {

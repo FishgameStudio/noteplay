@@ -16,7 +16,7 @@ use crate::soundfont::Timbre;
 ///
 /// # Examples
 /// ```
-/// # use noteplay::midi::parse_chord;
+/// # use noteplay::utils::parse_chord;
 /// # use noteplay::soundfont::Timbre;
 /// # fn main() {
 /// let c_maj = parse_chord("C", 4, 1.0, Timbre::Default, 100).unwrap().get_normal_unchecked();
@@ -27,7 +27,7 @@ use crate::soundfont::Timbre;
 /// ```
 ///
 /// ```should_panic
-/// # use noteplay::midi::parse_chord;
+/// # use noteplay::utils::parse_chord;
 /// # use noteplay::soundfont::Timbre;
 /// # fn main() {
 /// // Cannot use a 'm' after a 'sus'
