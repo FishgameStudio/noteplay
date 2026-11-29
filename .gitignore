@@ -3,3 +3,6 @@ Cargo.lock
 
 # Directory for binary outputs.
 /bin_output
+
+# pytest
+.pytest_cache
