@@ -51,7 +51,7 @@
 //!   loaded `SoundFont` for GM instrument timbres.
 //! - [`core`] contains note parsing, frequency conversion, semitone conversion,
 //!   tempo, and frequency types.
-//! - [`midi`] contains runtime and const/static arrangement types, playback,
+//! - [`mod@midi`] contains runtime and const/static arrangement types, playback,
 //!   macros, metadata, track merging helpers, and `QMid` serialization.
 //! - [`soundfont`] loads `SoundFont` 2 data and exposes GM Level 1 timbres.
 //! - [`utils`] provides chord parsing and convenient file helpers.
