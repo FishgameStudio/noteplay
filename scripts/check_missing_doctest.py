@@ -42,9 +42,9 @@ def match_macro_rules(raw: str) -> re.Match[str] | None:
     return MACRO_RULES_LINE_RE.match(raw)
 
 
-def scan_file(path: Path) -> bool:
+def scan(text: str, path: Path) -> bool:
     failed = False
-    lines = path.read_text(encoding="utf-8").splitlines()
+    lines = text.splitlines()
     rel_path = path.relative_to(Path.cwd())
 
     doc_buffer: list[str] = []
@@ -102,8 +102,11 @@ def scan_file(path: Path) -> bool:
 
     return failed
 
+def scan_file(path: Path) -> bool:
+    text = path.read_text(encoding="utf-8")
+    return scan(text, path)
 
-def main() -> int:
+def main() -> bool:
     failed = False
     cwd = Path.cwd()
     for rs in cwd.rglob("*.rs"):
@@ -115,4 +118,10 @@ def main() -> int:
 
 if __name__ == "__main__":
     import sys
-    sys.exit(main())
+    failed = main()
+    if failed:
+        print("\x1b[91mError:\x1b[0m process didn't exit successfully")
+    else:
+        print("\x1b[92mAll checks passed\x1b[0m")
+
+    sys.exit(1 if failed else 0)
