@@ -17,10 +17,12 @@ use crate::core::types::{Frequency, Semitones};
 pub fn note2freq(note: &str) -> Frequency {
     let note = note.trim();
     let mut bytes = note.bytes();
+    // base
     let base = bytes
         .next()
         .expect("Invalid note format: unexpected end while parsing base");
     let base = base.to_ascii_uppercase();
+    // semitone: C D E F G A B
     let semitone = match base {
         b'C' => 0,
         b'D' => 2,
@@ -34,6 +36,7 @@ pub fn note2freq(note: &str) -> Frequency {
             char::from(base)
         ),
     };
+    // Parse accidental (#/b) and octave digits from note suffix bytes.
     let mut alter = 0;
     let mut octave = 0_i32;
     let mut saw_octave = false;
@@ -64,7 +67,7 @@ pub fn note2freq(note: &str) -> Frequency {
         "Invalid note format: octave must not be negative"
     );
     let n = semitone + alter;
-    let total = n + (octave - 4) * 12 - 9;
+    let total = n + (octave - 4) * 12 - 9; // semitone offset of the target note relative to A4.
 
     Frequency::new_unchecked(440.0 * ((total as f32) / 12.0).exp2())
 }

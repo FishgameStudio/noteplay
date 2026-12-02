@@ -428,7 +428,6 @@ mod tests {
 
     #[test]
     fn freq_to_midi_round_correct() {
-        // A4 ±一点，四舍五入到69
         assert_eq!(freq_to_midi(438.0), 69);
         assert_eq!(freq_to_midi(442.0), 69);
     }

@@ -1,6 +1,6 @@
-# A Python script that scans Rust source files, 
-# finds `///` doc comments directly above function 
-# or macro_rules definitions, and reports those that 
+# A Python script that scans Rust source files,
+# finds `///` doc comments directly above function
+# or macro_rules definitions, and reports those that
 # contain no markdown code fence ``` (doctest).
 
 import re
@@ -21,32 +21,27 @@ GENERAL_ATTR_RE = re.compile(r"^\s*#\[.*\]\s*$")
 def is_doc_line(raw: str) -> re.Match[str] | None:
     return DOC_LINE_RE.match(raw)
 
-
 def is_blank(raw: str) -> bool:
     return raw.strip() == ""
-
 
 def is_attribute(raw: str) -> bool:
     return GENERAL_ATTR_RE.match(raw) is not None
 
-
 def is_macro_export_attr(raw: str) -> bool:
     return MACRO_EXPORT_ATTR_RE.match(raw) is not None
-
 
 def match_pub_fn(raw: str) -> re.Match[str] | None:
     return FN_LINE_RE.match(raw)
 
-
 def match_macro_rules(raw: str) -> re.Match[str] | None:
     return MACRO_RULES_LINE_RE.match(raw)
-
 
 def scan(text: str, path: Path) -> bool:
     failed = False
     lines = text.splitlines()
     rel_path = path.relative_to(Path.cwd())
 
+    # State buffers: collect contiguous doc comments and attributes before an item
     doc_buffer: list[str] = []
     attr_buffer: list[str] = []
     saw_macro_export: bool = False
@@ -58,6 +53,7 @@ def scan(text: str, path: Path) -> bool:
             attr_buffer.clear()
             continue
 
+        # Blank line breaks association between docs/attrs and subsequent item
         if is_blank(raw):
             doc_buffer.clear()
             attr_buffer.clear()
@@ -80,12 +76,14 @@ def scan(text: str, path: Path) -> bool:
                 if not has_code:
                     print(f"\x1b[91m{rel_path}:{line_no}:\x1b[0m function `{name}` has doc comment without code example")
                     failed = True
+            # Reset state after consuming an item
             doc_buffer.clear()
             attr_buffer.clear()
             saw_macro_export = False
 
         elif macro_match is not None:
             name = macro_match.group(1)
+            # Only enforce doctest rule for exported macros
             if saw_macro_export and doc_buffer:
                 has_code = any(CODE_FENCE_RE.search(line) for line in doc_buffer)
                 if not has_code:
@@ -96,6 +94,7 @@ def scan(text: str, path: Path) -> bool:
             saw_macro_export = False
 
         else:
+            # Any other code line breaks pending doc/attr context
             doc_buffer.clear()
             attr_buffer.clear()
             saw_macro_export = False
@@ -109,6 +108,7 @@ def scan_file(path: Path) -> bool:
 def main() -> bool:
     failed = False
     cwd = Path.cwd()
+    # Recursively scan all rust source, skip target build artifacts
     for rs in cwd.rglob("*.rs"):
         if "target" in rs.parts:
             continue

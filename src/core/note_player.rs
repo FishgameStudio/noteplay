@@ -37,6 +37,7 @@ pub struct NotePlayer {
     pub(crate) synth: SynthHandle,
 }
 
+// `Mixer` and `SynthHandle` don't implement `Debug`.
 impl std::fmt::Debug for NotePlayer {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("NotePlayer").finish_non_exhaustive()
@@ -57,7 +58,9 @@ impl NotePlayer {
     /// # }
     /// ```
     pub fn new() -> Result<Self, Error> {
+        // Open the default output sink.
         let mut handle = DeviceSinkBuilder::open_default_sink()?;
+        // Disable automatic logging when the sink handle is dropped.
         handle.log_on_drop(false);
         let mixer = handle.mixer().clone();
         let synth_settings = SynthesizerSettings::new(44100);
@@ -170,6 +173,7 @@ impl NotePlayer {
             return;
         }
 
+        // Midi number
         let midi = freq_to_midi(freq.get_freq());
         assert!(
             self.synth.is_ready(),

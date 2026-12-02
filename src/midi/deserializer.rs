@@ -23,17 +23,19 @@ use std::io::{Cursor, Read};
 /// # }
 /// ```
 pub fn deserialize(bin: Bytes) -> Result<Midi, Error> {
-    if bin.len() < HEADER_LEN {
-        error("Binary too short")?;
-    }
-
     #[inline]
     fn error(msg: &str) -> Result<!, Error> {
         Err(Error::InvalidData(msg.to_string()))
     }
 
+    if bin.len() < HEADER_LEN {
+        error("Binary too short")?;
+    }
+
     let mut r = Cursor::new(&bin);
     const fn remaining(r: &Cursor<&Bytes>) -> usize {
+        // Calculates that how many remaining bytes
+        // are there after the cursor.
         r.get_ref().len().saturating_sub(r.position() as usize)
     }
     // Magic number
@@ -84,6 +86,7 @@ pub fn deserialize(bin: Bytes) -> Result<Midi, Error> {
         match event_type {
             0 => {
                 // Normal event
+                // Delta
                 let mut delta_buf = [0u8; 4];
                 r.read_exact(&mut delta_buf)?;
                 let delta_beat = f32::from_le_bytes(delta_buf);
@@ -91,6 +94,7 @@ pub fn deserialize(bin: Bytes) -> Result<Midi, Error> {
                     error(&format!("Invalid delta beat: {delta_beat}"))?;
                 }
 
+                // Note count.
                 let mut note_cnt_buf = [0u8; 4];
                 r.read_exact(&mut note_cnt_buf)?;
                 let note_count = u32::from_le_bytes(note_cnt_buf);
@@ -98,12 +102,15 @@ pub fn deserialize(bin: Bytes) -> Result<Midi, Error> {
                     error("Note count exceeds remaining binary data")?;
                 }
 
+                // Notes
                 let mut notes: Vec<Note> = Vec::with_capacity(note_count as usize);
                 for _ in 0..note_count {
+                    // Frequency
                     let mut freq_buf = [0u8; 4];
                     r.read_exact(&mut freq_buf)?;
                     let freq = f32::from_le_bytes(freq_buf);
 
+                    // Duration (beat)
                     let mut dur_buf = [0u8; 4];
                     r.read_exact(&mut dur_buf)?;
                     let dur = f32::from_le_bytes(dur_buf);
@@ -111,11 +118,13 @@ pub fn deserialize(bin: Bytes) -> Result<Midi, Error> {
                         error(&format!("Invalid note duration: {dur}"))?;
                     }
 
+                    // Timbre
                     let mut timbre_buf = [0u8; 4];
                     r.read_exact(&mut timbre_buf)?;
                     let t = i32::from_le_bytes(timbre_buf);
                     let timbre = Timbre::try_from(t).map_err(|_| Error::UnknownTimbreNum(t))?;
 
+                    // Velocity
                     let mut velocity_buf = [0u8; 4];
                     r.read_exact(&mut velocity_buf)?;
                     let velocity = i32::from_le_bytes(velocity_buf);
@@ -129,6 +138,7 @@ pub fn deserialize(bin: Bytes) -> Result<Midi, Error> {
             }
             1 => {
                 // Tempo changes
+                // Tempo
                 let mut tempo_buf = [0u8; 4];
                 r.read_exact(&mut tempo_buf)?;
                 let tempo = f32::from_le_bytes(tempo_buf);
@@ -138,7 +148,7 @@ pub fn deserialize(bin: Bytes) -> Result<Midi, Error> {
                 });
             }
             other => error(&format!(
-                "Invalid enumeration number of event type: {other}"
+                "Invalid enumeration number of an event type: {other}"
             ))?,
         }
     }

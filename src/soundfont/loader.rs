@@ -5,7 +5,7 @@ use crate::soundfont::types::Timbre;
 use rustysynth::{SoundFont, Synthesizer, SynthesizerSettings};
 use std::{io::Cursor, sync::Arc};
 
-/// Load soundfont from given bytes (which read from *.sf2 files)
+/// Load soundfont from given bytes (which is read from *.sf2 files)
 pub(crate) fn load_soundfont_from_bytes(data: &[u8]) -> Result<SoundFont, Error> {
     let mut cursor = Cursor::new(data);
     let sf = SoundFont::new(&mut cursor)?;
@@ -23,6 +23,7 @@ pub(crate) fn make_synth(
     let mut synth = Synthesizer::new(sf, &settings)?;
 
     if let Some(prog) = timbre.to_program() {
+        // Update the timbre
         synth.process_midi_message(CHANNEL, 0xC0, prog as i32, 0);
     }
 
