@@ -21,7 +21,7 @@ doc = true
 [[example]]
 name = "play_music"
 path = "examples/play_music.rs"
-required-features = ["full"]
+required-features = ["songs", "sf2"]
 
 [[example]]
 name = "serialization"
