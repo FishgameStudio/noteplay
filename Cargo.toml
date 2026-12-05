@@ -11,6 +11,7 @@ readme = "README.md"
 default = []
 songs = []
 sf2 = ["dep:noteplay-sf2"]
+midi-convert = []
 full = ["songs", "sf2"]
 
 [lib]
