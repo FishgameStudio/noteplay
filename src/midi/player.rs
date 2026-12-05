@@ -55,18 +55,24 @@ impl MidiPlayer {
     /// # }
     /// ```
     pub fn play(midi: &Midi, np: &mut NotePlayer) {
+        ////// VALIDATION //////
+
         assert!(
             midi.tempo.get_tempo() > 0.0 && midi.tempo.get_tempo().is_finite(),
-            "Tempo is invalid"
+            "Tempo is invalid: '{}' is not a valid BPM number",
+            midi.tempo.get_tempo(),
         );
-        assert!(np.synth.is_ready());
+        assert!(
+            np.synth.is_ready(),
+            "Synthesizer not ready for the note player"
+        );
 
-        for event in &midi.events {
+        for (idx, event) in midi.events.iter().enumerate() {
             match event {
                 Event::Normal { notes, delta_beat } => {
                     assert!(
                         delta_beat.is_finite() && *delta_beat >= 0.0,
-                        "Delta beat is invalid"
+                        "Delta beat is invalid: event at index {idx} is invalid"
                     );
                     for (_, duration, _, velocity) in notes {
                         assert!(
@@ -75,7 +81,7 @@ impl MidiPlayer {
                         );
                         assert!(
                             (0..=127).contains(velocity),
-                            "'{}' is not a valid velocity",
+                            "'{}' is not a valid velocity: event at index {idx} is invalid",
                             velocity
                         );
                     }
@@ -83,11 +89,13 @@ impl MidiPlayer {
                 Event::TempoChange { tempo } => {
                     assert!(
                         tempo.get_tempo().is_finite() && tempo.get_tempo() > 0.0,
-                        "Tempo change is invalid"
+                        "Tempo change is invalid: event at index {idx} is invalid"
                     );
                 }
             }
         }
+
+        ////// PLAYBACK //////
 
         let mut sec_per_beat = 60.0 / midi.tempo.get_tempo();
 
