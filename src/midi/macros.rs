@@ -113,6 +113,22 @@ macro_rules! tempo_change_const {
 /// let with_events = midi!("My Song", 60.0, event!(), event!());
 /// # }
 /// ```
+///
+/// Note that if you use this macro without specifying copyright and author,
+/// then it will generate a midi object which uses the [`DEFAULT_META`](crate::midi::DEFAULT_META).
+/// To specify the copyright and and author, uses:
+/// ```
+/// # use noteplay::midi::{midi, event};
+/// # fn main() {
+/// let with_copyright_author = midi!(
+///     Name = "Foo",
+///     Copyright = "Copyright (c) 2026 bar",
+///     Author = "John Doe",
+///     120.0,
+/// );
+/// # }
+/// ```
+///
 /// See also: macro [`event`]
 #[macro_export]
 macro_rules! midi {
@@ -218,6 +234,21 @@ macro_rules! event_const {
 /// # fn main() {
 /// let empty_midi = midi_const!();
 /// let with_events = midi_const!("My Song", 60.0, event_const!(), event_const!());
+/// # }
+/// ```
+///
+/// Note that if you use this macro without specifying copyright and author,
+/// then it will generate a midi object which uses the [`DEFAULT_META`](crate::midi::DEFAULT_META).
+/// To specify the copyright and and author, uses:
+/// ```
+/// # use noteplay::midi::{midi_const, event_const};
+/// # fn main() {
+/// let with_copyright_author = midi_const!(
+///     Name = "Foo",
+///     Copyright = "Copyright (c) 2026 bar",
+///     Author = "John Doe",
+///     120.0,
+/// );
 /// # }
 /// ```
 #[macro_export]

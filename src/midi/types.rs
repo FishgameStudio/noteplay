@@ -587,24 +587,31 @@ pub fn semi2freq(semi: i32) -> Frequency {
 /// Bytes.
 pub type Bytes = Vec<u8>;
 
-/// Version.
+/// The version of the binary.
 pub const VERSION: u16 = 0x0004;
 
-/// Magic number.
+/// The magic number of the binary.
 ///
 /// ASCII: `QMid`
 pub const MAGIC: &[u8] = &[0x51, 0x4D, 0x69, 0x64];
 
-/// Length of the `copyright` field in the [`MidiMeta`].
+/// Length of the `copyright` field in the [`MidiMeta`] (Bytes).
 pub const COPYRIGHT_LEN: usize = 96;
-/// Length of the `author` field in the [`MidiMeta`].
+/// Length of the `author` field in the [`MidiMeta`] (Bytes).
 pub const AUTHOR_LEN: usize = 32;
-/// Length of the `song_name` field in the [`MidiMeta`].
+/// Length of the `song_name` field in the [`MidiMeta`] (Bytes).
 pub const SONG_NAME_LEN: usize = 48;
 /// Length of the `QMid` header (Bytes).
 pub const HEADER_LEN: usize = 718;
 
 /// Default metadata for this crate.
+///
+/// Note that if you use [`midi`](macro@crate::midi::midi) or its
+/// constant version without specifying copyright and author,
+/// then it will generate a midi object which uses
+/// this metadata.
+///
+/// See [`midi`](crate::midi!) or [`midi_const`](crate::midi_const!) for more.
 pub const DEFAULT_META: MidiMeta = MidiMeta {
     song_name: None,
     copyright: Some(FixedString::<COPYRIGHT_LEN>::from_str_const(
