@@ -23,7 +23,7 @@ Noteplay is designed for small applications and examples that need musical sched
 - Merge MIDI arrangements and read their metadata.
 - Optionally use built-in songs and the bundled SoundFont through crate features.
 
-## 🚩 Features
+## 🚩 Cargo Features
 
 | Cargo feature | Adds |
 | --- | --- |
@@ -51,7 +51,7 @@ noteplay = { features = ["full"] }
 
 ## 💡 Code Examples
 
-```rust,no_run
+```rust , no_run
 // Play a built-in song
 use noteplay::builtin_sf2::TIMGM6MB;
 use noteplay::core::NotePlayer;
