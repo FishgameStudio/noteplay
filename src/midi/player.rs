@@ -23,7 +23,7 @@ fn remaining_playback_beats(events: &[Event]) -> f32 {
                 }
             }
             Event::TempoChange { .. } => {
-                // Tempo change doesn't yield notes.
+                // Tempo changes don't yield notes.
             }
         }
     }
@@ -97,7 +97,7 @@ impl MidiPlayer {
 
         ////// PLAYBACK //////
 
-        let mut sec_per_beat = 60.0 / midi.tempo.get_tempo();
+        let mut sec_per_beat = midi.get_spb().as_secs_f32();
 
         for event in &midi.events {
             match event {
@@ -107,21 +107,24 @@ impl MidiPlayer {
                     NotePlayer::rest(wait_sec);
 
                     for (freq, dur_beat, timbre, velocity) in notes {
+                        // duration
                         let dur_sec = Duration::from_secs_f32(
                             articulated_duration_beats(*dur_beat) * sec_per_beat,
                         );
+                        // timbre
                         np.set_timbre(*timbre);
                         assert!(
                             0 <= *velocity && *velocity <= 127,
                             "'{}' is not a valid velocity",
                             *velocity
                         );
+                        // play it
                         np.play_freq_async(*freq, dur_sec, *velocity);
                     }
                 }
                 Event::TempoChange { tempo } => {
                     // Update global SPB
-                    sec_per_beat = 60.0 / tempo.get_tempo();
+                    sec_per_beat = tempo.get_spb().as_secs_f32();
                 }
             }
         }

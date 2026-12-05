@@ -1,5 +1,7 @@
 //! Main definition of the structure.
 
+use std::time::Duration;
+
 use crate::Error;
 use crate::midi::fixed_string::FixedString;
 use crate::{
@@ -348,6 +350,20 @@ impl Midi {
             }
         }
         self
+    }
+    /// Get the SPB (seconds per beat) of the initial tempo.
+    /// # Example
+    /// ```
+    /// # use noteplay::midi::Midi;
+    /// # use noteplay::core::Tempo;
+    /// # use std::time::Duration;
+    /// let midi = Midi::with_tempo(Tempo::new_unchecked(60.0));
+    /// let spb = midi.get_spb();
+    /// assert_eq!(spb, Duration::from_secs_f32(1.0));
+    /// ```
+    #[must_use]
+    pub fn get_spb(&self) -> Duration {
+        Duration::from_secs_f32(60.0 / self.tempo.get_tempo())
     }
 }
 impl Default for Midi {

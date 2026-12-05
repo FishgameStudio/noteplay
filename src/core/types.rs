@@ -1,5 +1,7 @@
 //! Main type definitions.
 
+use std::time::Duration;
+
 use crate::Error;
 
 /// A structure that stores a legal [`f32`] number of a frequency.
@@ -124,7 +126,7 @@ impl Tempo {
     /// **finite and greater than 0**.
     ///
     /// # Panics
-    /// If the freq is invalid.
+    /// If the tempo is invalid.
     ///
     /// # Example
     /// ```
@@ -152,6 +154,9 @@ impl Tempo {
     }
     /// Set the tempo.
     ///
+    /// # Error
+    /// If the tempo is invalid.
+    ///
     /// # Example
     /// ```
     /// # use noteplay::core::Tempo;
@@ -169,6 +174,9 @@ impl Tempo {
     }
     /// Set the tempo **without validation**.
     ///
+    /// # Panics
+    /// If the tempo is invalid.
+    ///
     /// # Example
     /// ```
     /// # use noteplay::core::Tempo;
@@ -179,6 +187,20 @@ impl Tempo {
     pub const fn set_tempo_unchecked(&mut self, tempo: f32) {
         assert!(tempo.is_finite() && tempo >= 0.0);
         self.tempo = tempo;
+    }
+    /// Get the SPB (seconds per beat).
+    ///
+    /// # Example
+    /// ```
+    /// # use noteplay::core::Tempo;
+    /// # use std::time::Duration;
+    /// let tempo = Tempo::new_unchecked(60.0);
+    /// let spb = tempo.get_spb();
+    /// assert_eq!(spb, Duration::from_secs_f32(1.0));
+    /// ```
+    #[must_use]
+    pub fn get_spb(&self) -> Duration {
+        Duration::from_secs_f32(60.0 / self.get_tempo())
     }
 }
 
