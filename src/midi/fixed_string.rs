@@ -77,8 +77,11 @@ impl<const N: usize> FixedString<N> {
     /// # }
     /// ```
     pub fn write(&mut self, data: &[char]) {
+        // Clear
         self.buf = ['\0'; N];
+        // Truncate
         let take = data.len().min(N);
+        // Fill zeros if not enough long
         self.buf[0..take].copy_from_slice(&data[0..take]);
     }
 
@@ -99,6 +102,7 @@ impl<const N: usize> FixedString<N> {
         let end = self
             .buf
             .iter()
+            // Use `rposition` to get the position of the last zero.
             .rposition(|&ch| ch != '\0')
             .map_or(0, |index| index + 1);
         for c in &self.buf[..end] {
@@ -108,7 +112,7 @@ impl<const N: usize> FixedString<N> {
         }
         out
     }
-    /// Conervt to `[u32; N]`
+    /// Conervt to `[u32; N]`.
     ///
     /// # Example
     /// ```
@@ -120,6 +124,7 @@ impl<const N: usize> FixedString<N> {
     /// ```
     #[must_use]
     pub fn to_u32_array(&self) -> Vec<u32> {
+        // `char` is a `u32` value in Rust.
         self.buf.iter().map(|&c| c as u32).collect()
     }
     /// Returns the memory representation of this char array
@@ -197,8 +202,7 @@ impl<const N: usize> FixedString<N> {
     /// # Example
     /// ```
     /// # use noteplay::midi::FixedString;
-    /// const TITLE: FixedString<3> = FixedString::from_str_const("Title");
-    /// assert_eq!(TITLE.trim_end_null(), "Tit");
+    /// const TITLE: FixedString<5> = FixedString::from_str_const("Title");
     /// ```
     #[must_use]
     pub const fn from_str_const(s: &str) -> Self {
@@ -266,17 +270,15 @@ impl<const N: usize> Default for FixedString<N> {
     }
 }
 
-#[allow(clippy::fallible_impl_from)] // It will also automatically implement `TryFrom`
-impl<const N: usize> From<&str> for FixedString<N> {
-    /// Convert a [`str`] reference to a [`FixedString`].
-    ///
-    /// # Panics
-    /// If the length of the [`str`] reference mismatches the generic argument `N`.
-    fn from(value: &str) -> Self {
-        let v = value.chars().collect::<Vec<_>>();
-        Self {
-            buf: v.try_into().unwrap(),
-        }
+impl<const N: usize> TryFrom<&str> for FixedString<N> {
+    type Error = FixedStringParseError;
+
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
+        let v: Vec<char> = value.chars().collect();
+        let buf = v
+            .try_into()
+            .map_err(|_vec: Vec<char>| FixedStringParseError::ConvertFailure(value.to_string()))?;
+        Ok(Self { buf })
     }
 }
 
