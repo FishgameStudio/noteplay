@@ -3,6 +3,9 @@
 use crate::Error;
 use crate::midi::{Event, Midi, Note};
 use std::cmp::Ordering;
+use std::sync::{Arc, Condvar, Mutex};
+use std::thread;
+use std::time::Duration;
 
 /// Playback state of a [`PlayHandle`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,6 +27,9 @@ pub enum NoteAction {
     NoteOff(Note),
 }
 
+/// A callback for receiving note actions.
+pub type ActionCallback = Box<dyn Fn(NoteAction) + Send + 'static>;
+
 /// An event with its absolute beat position in the timeline.
 #[derive(Debug, Clone)]
 struct TimedEvent {
@@ -42,23 +48,22 @@ struct PendingNote {
     note: Note,
 }
 
-/// A handle type that precisely controls playback progress.
-#[derive(Debug, Clone)]
-pub struct PlayHandle {
-    /// Current playback state.
+struct Inner {
     state: PlayState,
-    /// Whether it enables loop playback.
     play_loop: bool,
-    /// Current playback position in beats.
     pos: f32,
-    /// Current active tempo in beats per minute.
     current_bpm: f32,
-    /// Precomputed timeline with absolute beat positions.
     timeline: Vec<TimedEvent>,
-    /// Index of the next event to consume in `timeline`.
     event_ptr: usize,
-    /// Notes that have started and not yet released.
     pending_notes: Vec<PendingNote>,
+    exit: bool,
+}
+
+/// A handle type that precisely controls playback progress.
+#[derive(Clone)]
+pub struct PlayHandle {
+    inner: Arc<(Mutex<Inner>, Condvar)>,
+    callback: Arc<Mutex<Option<ActionCallback>>>,
 }
 
 impl PlayHandle {
@@ -83,7 +88,7 @@ impl PlayHandle {
             });
         }
 
-        Self {
+        let inner = Inner {
             state: PlayState::Stopped,
             play_loop: false,
             pos: 0.0,
@@ -91,39 +96,140 @@ impl PlayHandle {
             timeline,
             event_ptr: 0,
             pending_notes: Vec::new(),
-        }
+            exit: false,
+        };
+
+        let inner = Arc::new((Mutex::new(inner), Condvar::new()));
+        // 修复：显式标注 Option 类型
+        let callback: Arc<Mutex<Option<ActionCallback>>> = Arc::new(Mutex::new(None));
+
+        let worker_inner = Arc::clone(&inner);
+        let worker_cb = Arc::clone(&callback);
+
+        thread::spawn(move || {
+            const TICK_SEC: f32 = 0.005;
+            let tick = Duration::from_secs_f32(TICK_SEC);
+
+            loop {
+                let (lock, cv) = &*worker_inner;
+                let mut guard = lock.lock().unwrap();
+
+                while guard.state != PlayState::Playing && !guard.exit {
+                    guard = cv.wait(guard).unwrap();
+                }
+                if guard.exit {
+                    break;
+                }
+
+                let delta_beat = TICK_SEC * guard.current_bpm / 60.0;
+                let end_beat = guard.pos + delta_beat;
+                let mut actions = Vec::new();
+
+                while guard.event_ptr < guard.timeline.len() {
+                    let at_beat = guard.timeline[guard.event_ptr].at_beat;
+                    if at_beat > end_beat {
+                        break;
+                    }
+                    let event = guard.timeline[guard.event_ptr].event.clone();
+                    match event {
+                        Event::Normal { notes, .. } => {
+                            for note in notes {
+                                actions.push(NoteAction::NoteOn(note));
+                                guard.pending_notes.push(PendingNote {
+                                    end_beat: at_beat + note.1,
+                                    note,
+                                });
+                            }
+                        }
+                        Event::TempoChange { tempo } => {
+                            guard.current_bpm = tempo.get_tempo();
+                        }
+                    }
+                    guard.event_ptr += 1;
+                }
+
+                guard.pending_notes.retain(|p| {
+                    if p.end_beat <= end_beat {
+                        actions.push(NoteAction::NoteOff(p.note));
+                        false
+                    } else {
+                        true
+                    }
+                });
+
+                guard.pos = end_beat;
+
+                if guard.event_ptr >= guard.timeline.len() {
+                    if guard.play_loop {
+                        guard.event_ptr = 0;
+                        guard.pos = 0.0;
+                    } else {
+                        guard.state = PlayState::Stopped;
+                    }
+                }
+
+                drop(guard);
+
+                if let Some(cb) = &*worker_cb.lock().unwrap() {
+                    for a in actions {
+                        cb(a);
+                    }
+                }
+
+                thread::sleep(tick);
+            }
+        });
+
+        Self { inner, callback }
+    }
+
+    /// Assign a callback to receive note actions from background playback.
+    pub fn set_callback<F>(&mut self, f: F)
+    where
+        F: Fn(NoteAction) + Send + 'static,
+    {
+        *self.callback.lock().unwrap() = Some(Box::new(f));
     }
 
     /// Enable loop playback.
-    pub const fn enable_loop_playback(&mut self) {
-        self.play_loop = true;
+    pub fn enable_loop_playback(&mut self) {
+        let (lock, _) = &*self.inner;
+        let mut g = lock.lock().unwrap();
+        g.play_loop = true;
     }
 
     /// Disable loop playback.
-    pub const fn disable_loop_playback(&mut self) {
-        self.play_loop = false;
+    pub fn disable_loop_playback(&mut self) {
+        let (lock, _) = &*self.inner;
+        let mut g = lock.lock().unwrap();
+        g.play_loop = false;
     }
 
     /// Get if it is playing.
     #[must_use]
     pub fn is_playing(&self) -> bool {
-        self.state == PlayState::Playing
+        let (lock, _) = &*self.inner;
+        lock.lock().unwrap().state == PlayState::Playing
     }
 
     /// Get if it is paused.
     #[must_use]
     pub fn is_paused(&self) -> bool {
-        self.state == PlayState::Paused
+        let (lock, _) = &*self.inner;
+        lock.lock().unwrap().state == PlayState::Paused
     }
 
     /// Pause playing.
     /// # Errors
     /// If it is not playing.
     pub fn pause(&mut self) -> Result<(), Error> {
-        if self.state != PlayState::Playing {
+        let (lock, _) = &*self.inner;
+        let mut g = lock.lock().unwrap();
+        if g.state != PlayState::Playing {
             return Err(Error::InopportuneStop);
         }
-        self.state = PlayState::Paused;
+        g.state = PlayState::Paused;
+        drop(g);
         Ok(())
     }
 
@@ -131,18 +237,24 @@ impl PlayHandle {
     /// # Errors
     /// If it is not paused.
     pub fn resume(&mut self) -> Result<(), Error> {
-        if self.state != PlayState::Paused {
+        let (lock, cv) = &*self.inner;
+        let mut g = lock.lock().unwrap();
+        if g.state != PlayState::Paused {
             return Err(Error::InopportuneStop);
         }
-        self.state = PlayState::Playing;
+        g.state = PlayState::Playing;
+        drop(g);
+        cv.notify_one();
         Ok(())
     }
 
     /// Reset position and event pointer, keep state unchanged.
     pub fn reset(&mut self) {
-        self.pos = 0.0;
-        self.event_ptr = 0;
-        self.pending_notes.clear();
+        let (lock, _) = &*self.inner;
+        let mut g = lock.lock().unwrap();
+        g.pos = 0.0;
+        g.event_ptr = 0;
+        g.pending_notes.clear();
     }
 
     /// Seek to a specific beat position.
@@ -152,10 +264,11 @@ impl PlayHandle {
         if beat_index < 0.0 {
             return Err(Error::OutOfRange);
         }
-        self.pos = beat_index;
+        let (lock, _) = &*self.inner;
+        let mut g = lock.lock().unwrap();
+        g.pos = beat_index;
 
-        // Locate the first event after target beat.
-        self.event_ptr = self
+        g.event_ptr = g
             .timeline
             .binary_search_by(|item| {
                 if item.at_beat < beat_index {
@@ -166,64 +279,78 @@ impl PlayHandle {
             })
             .unwrap_or_else(|idx| idx);
 
-        self.pending_notes.clear();
+        g.pending_notes.clear();
+        drop(g);
         Ok(())
     }
 
     /// Stop playback and reset position.
     pub fn stop_reset(&mut self) {
-        self.state = PlayState::Stopped;
-        self.reset();
+        let (lock, _) = &*self.inner;
+        let mut g = lock.lock().unwrap();
+        g.state = PlayState::Stopped;
+        g.pos = 0.0;
+        g.event_ptr = 0;
+        g.pending_notes.clear();
     }
 
     /// Get current position in beats.
     #[must_use]
-    pub const fn get_current_pos(&self) -> f32 {
-        self.pos
+    pub fn get_current_pos(&self) -> f32 {
+        let (lock, _) = &*self.inner;
+        lock.lock().unwrap().pos
     }
 
     /// Start playback from the current position.
     pub fn play(&mut self) {
-        if self.state == PlayState::Stopped {
-            self.reset();
+        let (lock, cv) = &*self.inner;
+        let mut g = lock.lock().unwrap();
+        if g.state == PlayState::Stopped {
+            g.pos = 0.0;
+            g.event_ptr = 0;
+            g.pending_notes.clear();
         }
-        self.state = PlayState::Playing;
+        g.state = PlayState::Playing;
+        drop(g);
+        cv.notify_one();
     }
 
     /// Advance the timeline by `dt_sec` seconds, return note actions.
+    /// This is still kept for manual pump mode compatibility.
     pub fn advance(&mut self, dt_sec: f32) -> Vec<NoteAction> {
-        if self.state != PlayState::Playing {
+        let (lock, _) = &*self.inner;
+        let mut g = lock.lock().unwrap();
+        if g.state != PlayState::Playing {
             return Vec::new();
         }
-        let delta_beat = dt_sec * self.current_bpm / 60.0;
-        let end_beat = self.pos + delta_beat;
+        let delta_beat = dt_sec * g.current_bpm / 60.0;
+        let end_beat = g.pos + delta_beat;
         let mut actions = Vec::new();
 
-        // Trigger events that fall within this time slice.
-        while self.event_ptr < self.timeline.len() {
-            let item = &self.timeline[self.event_ptr];
-            if item.at_beat > end_beat {
+        while g.event_ptr < g.timeline.len() {
+            let at_beat = g.timeline[g.event_ptr].at_beat;
+            if at_beat > end_beat {
                 break;
             }
-            match &item.event {
+            let event = g.timeline[g.event_ptr].event.clone();
+            match event {
                 Event::Normal { notes, .. } => {
                     for note in notes {
-                        actions.push(NoteAction::NoteOn(*note));
-                        self.pending_notes.push(PendingNote {
-                            end_beat: item.at_beat + note.1,
-                            note: *note,
+                        actions.push(NoteAction::NoteOn(note));
+                        g.pending_notes.push(PendingNote {
+                            end_beat: at_beat + note.1,
+                            note,
                         });
                     }
                 }
                 Event::TempoChange { tempo } => {
-                    self.current_bpm = tempo.get_tempo();
+                    g.current_bpm = tempo.get_tempo();
                 }
             }
-            self.event_ptr += 1;
+            g.event_ptr += 1;
         }
 
-        // Release notes whose end time has passed.
-        self.pending_notes.retain(|p| {
+        g.pending_notes.retain(|p| {
             if p.end_beat <= end_beat {
                 actions.push(NoteAction::NoteOff(p.note));
                 false
@@ -232,14 +359,14 @@ impl PlayHandle {
             }
         });
 
-        self.pos = end_beat;
+        g.pos = end_beat;
 
-        // Loop: restart when all events consumed.
-        if self.event_ptr >= self.timeline.len() {
-            if self.play_loop {
-                self.seek(0.0).ok();
+        if g.event_ptr >= g.timeline.len() {
+            if g.play_loop {
+                g.event_ptr = 0;
+                g.pos = 0.0;
             } else {
-                self.state = PlayState::Stopped;
+                g.state = PlayState::Stopped;
             }
         }
         actions
