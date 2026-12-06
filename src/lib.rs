@@ -80,7 +80,7 @@
 //! | --- | --- |
 //! | `songs` | Ready-made `MidiRaw` songs through [`mod@songs`] |
 //! | `sf2` | The bundled `TIMGM6MB` `SoundFont` through [`mod@builtin_sf2`] |
-//! | `convert` | Enables conversion between `QMid` and other audio files. |
+//! | `midi-convert` | Enables conversion between `QMid` and the standard Midi format. |
 //! | `full` | Enables all features |
 //!
 //! View the [crate documentation](https://docs.rs/noteplay/latest/noteplay).
@@ -88,10 +88,11 @@
 #[doc = include_str!("../README.md")]
 #[cfg(doctest)]
 pub struct ReadmeDoctests;
+
 #[cfg(feature = "sf2")]
 pub mod builtin_sf2;
-#[cfg(feature = "convert")]
-pub mod convert;
+#[cfg(feature = "midi-convert")]
+pub mod midi_convert;
 #[cfg(feature = "songs")]
 pub mod songs;
 

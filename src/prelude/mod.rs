@@ -16,3 +16,6 @@ pub use crate::songs::*;
 
 #[cfg(feature = "sf2")]
 pub use crate::builtin_sf2::TIMGM6MB;
+
+#[cfg(feature = "midi-convert")]
+pub use crate::midi_convert::*;
