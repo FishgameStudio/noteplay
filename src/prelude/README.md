@@ -1,4 +1,4 @@
-# The `prelude` module
+# The `prelude` Module
 This module is for common re-exports for convenient import.
 
 This module contains frequently used types, traits and macros from the crate.

@@ -1,3 +1,3 @@
 # The `soundfont` module
 
-The `soundfont` module provides main process APIs of the `sf2` files (Soundfont).
+The `soundfont` module provides main processing APIs of the `sf2` files (SoundFont 2) and some type definitions.

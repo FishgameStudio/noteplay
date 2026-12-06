@@ -1,4 +1,4 @@
-//! Helpful utilities to construct your `QMid` file.
+#![doc = include_str!("./README.md")]
 
 use crate::Error;
 use crate::core::{Frequency, note2semi};
