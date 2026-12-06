@@ -472,3 +472,148 @@ impl PlayHandle {
         actions
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Arc, Mutex};
+
+    use crate::prelude::*;
+
+    fn simple_midi() -> Midi {
+        Midi {
+            tempo: Tempo::new_unchecked(120.0),
+            events: vec![
+                Event::Normal {
+                    delta_beat: 1.0,
+                    notes: vec![(Frequency::new_unchecked(440.0), 0.5, Timbre::Accordion, 80)],
+                },
+                Event::TempoChange {
+                    tempo: Tempo::new_unchecked(90.0),
+                },
+                Event::Normal {
+                    delta_beat: 1.0,
+                    notes: vec![(Frequency::new_unchecked(523.0), 1.0, Timbre::Accordion, 70)],
+                },
+            ],
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn new_default_state() {
+        let m = simple_midi();
+        let h = PlayHandle::new(&m);
+        assert!(!h.is_playing());
+        assert!(!h.is_paused());
+        assert_eq!(h.get_current_pos(), 0.0);
+    }
+
+    #[test]
+    fn play_transitions_to_playing() {
+        let m = simple_midi();
+        let mut h = PlayHandle::new(&m);
+        h.play();
+        assert!(h.is_playing());
+    }
+
+    #[test]
+    fn pause_requires_playing() {
+        let m = simple_midi();
+        let mut h = PlayHandle::new(&m);
+        assert!(h.pause().is_err());
+        h.play();
+        assert!(h.pause().is_ok());
+        assert!(h.is_paused());
+    }
+
+    #[test]
+    fn resume_requires_paused() {
+        let m = simple_midi();
+        let mut h = PlayHandle::new(&m);
+        assert!(h.resume().is_err());
+        h.play();
+        h.pause().unwrap();
+        assert!(h.resume().is_ok());
+        assert!(h.is_playing());
+    }
+
+    #[test]
+    fn reset_sets_pos_and_ptr() {
+        let m = simple_midi();
+        let mut h = PlayHandle::new(&m);
+        h.seek(2.0).unwrap();
+        h.reset();
+        assert_eq!(h.get_current_pos(), 0.0);
+    }
+
+    #[test]
+    fn seek_rejects_negative() {
+        let m = simple_midi();
+        let mut h = PlayHandle::new(&m);
+        assert!(matches!(h.seek(-0.1), Err(Error::OutOfRange)));
+    }
+
+    #[test]
+    fn seek_sets_position() {
+        let m = simple_midi();
+        let mut h = PlayHandle::new(&m);
+        h.seek(1.5).unwrap();
+        assert!((h.get_current_pos() - 1.5).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn stop_reset_stops_and_clears() {
+        let m = simple_midi();
+        let mut h = PlayHandle::new(&m);
+        h.play();
+        h.stop_reset();
+        assert!(!h.is_playing());
+        assert_eq!(h.get_current_pos(), 0.0);
+    }
+
+    #[test]
+    fn loop_toggle() {
+        let m = simple_midi();
+        let mut h = PlayHandle::new(&m);
+        h.enable_loop_playback();
+        h.disable_loop_playback();
+    }
+
+    #[test]
+    fn advance_when_stopped_yields_nothing() {
+        let m = simple_midi();
+        let mut h = PlayHandle::new(&m);
+        let acts = h.advance(0.25);
+        assert!(acts.is_empty());
+    }
+
+    #[test]
+    fn advance_emits_note_on_and_off() {
+        let m = simple_midi();
+        let mut h = PlayHandle::new(&m);
+        h.play();
+        let acts = h.advance(1.0);
+        let on = acts.iter().any(|a| matches!(a, NoteAction::NoteOn(_)));
+        let off = acts.iter().any(|a| matches!(a, NoteAction::NoteOff(_)));
+        assert!(on);
+        assert!(off);
+    }
+
+    #[test]
+    fn callback_receives_actions() {
+        let m = simple_midi();
+        let mut h = PlayHandle::new(&m);
+        let received = Arc::new(Mutex::new(Vec::new()));
+        let rx = Arc::clone(&received);
+        h.set_callback(move |a| rx.lock().unwrap().push(a));
+        h.play();
+
+        let deadline = std::time::Instant::now() + std::time::Duration::from_millis(1000);
+        while received.lock().unwrap().is_empty() {
+            if std::time::Instant::now() >= deadline {
+                panic!("callback did not receive any NoteAction within timeout");
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    }
+}
