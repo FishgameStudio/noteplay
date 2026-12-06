@@ -29,6 +29,11 @@ name = "serialization"
 path = "examples/serialization.rs"
 required-features = ["songs"]
 
+[[example]]
+name = "midi_convert"
+path = "examples/midi_convert.rs"
+required-features = ["songs", "midi-convert"]
+
 [dependencies]
 num_enum = "0.7.6"
 rodio = "0.23.0"
