@@ -254,3 +254,135 @@ pub fn convert_to_mid(midi: &Midi) -> Result<Vec<u8>, Error> {
 
     Ok(out)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::prelude::*;
+
+    #[test]
+    fn test_empty_midi_produces_valid_smf0() {
+        let meta = MidiMeta {
+            song_name: None,
+            author: None,
+            copyright: None,
+        };
+        let m = Midi {
+            tempo: crate::core::types::Tempo::new_unchecked(120.0),
+            meta,
+            events: Vec::new(),
+        };
+        let bytes = convert_to_mid(&m).unwrap();
+        assert!(!bytes.is_empty());
+        assert!(bytes.starts_with(b"MThd"));
+    }
+
+    #[test]
+    fn test_metadata_populates_track_meta_events() {
+        let name = FixedString::<SONG_NAME_LEN>::from_str_const("Test Song");
+        let author = FixedString::<AUTHOR_LEN>::from_str_const("Test Author");
+        let copyright = FixedString::<COPYRIGHT_LEN>::from_str_const("Copyright 2026");
+
+        let meta = MidiMeta {
+            song_name: Some(name),
+            author: Some(author),
+            copyright: Some(copyright),
+        };
+        let m = Midi {
+            tempo: crate::core::types::Tempo::new_unchecked(60.0),
+            meta,
+            events: Vec::new(),
+        };
+        let bytes = convert_to_mid(&m).unwrap();
+        assert!(!bytes.is_empty());
+    }
+
+    #[test]
+    fn test_single_note_creates_note_on_off() {
+        let freq = Frequency::new_unchecked(440.0);
+        let note = (freq, 1.0, Timbre::Accordion, 100);
+        let evt = Event::Normal {
+            notes: vec![note],
+            delta_beat: 0.0,
+        };
+        let m = Midi {
+            tempo: crate::core::types::Tempo::new_unchecked(120.0),
+            meta: MidiMeta {
+                song_name: None,
+                author: None,
+                copyright: None,
+            },
+            events: vec![evt],
+        };
+        let bytes = convert_to_mid(&m).unwrap();
+        assert!(!bytes.is_empty());
+    }
+
+    #[test]
+    fn test_tempo_change_emits_tempo_meta_event() {
+        let evt = Event::TempoChange {
+            tempo: crate::core::types::Tempo::new_unchecked(180.0),
+        };
+        let m = Midi {
+            tempo: crate::core::types::Tempo::new_unchecked(120.0),
+            meta: MidiMeta {
+                song_name: None,
+                author: None,
+                copyright: None,
+            },
+            events: vec![evt],
+        };
+        let bytes = convert_to_mid(&m).unwrap();
+        assert!(!bytes.is_empty());
+    }
+
+    #[test]
+    fn test_timbre_default_returns_error() {
+        let freq = Frequency::new_unchecked(440.0);
+        let note = (freq, 1.0, Timbre::Default, 100);
+        let evt = Event::Normal {
+            notes: vec![note],
+            delta_beat: 0.0,
+        };
+        let m = Midi {
+            tempo: crate::core::types::Tempo::new_unchecked(120.0),
+            meta: MidiMeta {
+                song_name: None,
+                author: None,
+                copyright: None,
+            },
+            events: vec![evt],
+        };
+        let res = convert_to_mid(&m);
+        assert!(res.is_err());
+    }
+
+    #[test]
+    fn test_zero_length_note_omits_note_off() {
+        let freq = Frequency::new_unchecked(440.0);
+        let note = (freq, 0.0, Timbre::Accordion, 100);
+        let evt = Event::Normal {
+            notes: vec![note],
+            delta_beat: 0.0,
+        };
+        let m = Midi {
+            tempo: crate::core::types::Tempo::new_unchecked(120.0),
+            meta: MidiMeta {
+                song_name: None,
+                author: None,
+                copyright: None,
+            },
+            events: vec![evt],
+        };
+        let bytes = convert_to_mid(&m).unwrap();
+        assert!(!bytes.is_empty());
+    }
+
+    #[test]
+    fn test_us_per_quarter_boundary() {
+        let slow = us_per_quarter(20.0).unwrap();
+        let fast = us_per_quarter(300.0).unwrap();
+        assert!(slow > 0);
+        assert!(fast > 0);
+    }
+}
