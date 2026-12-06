@@ -8,6 +8,7 @@ This project follows Rust community conventions. The rules below supplement `rus
 
 ### General
 
+- **DO NOT commit AI changes unless necessary.**
 - Run `cargo fmt` before submitting PRs to format your code.
 - Run `cargo clippy` and fix all warnings. Do not add `#[allow(...)]` unless you have a clear reason and comment it.
 - Prefer safe Rust. `unsafe` must have a `// SAFETY:` comment explaining why it is sound.
@@ -40,7 +41,7 @@ npm install -g gitmoji-cli
 cargo install gitmoji2
 ```
 
-Please explain the title and the detail clearly, and don't add too many changes into one single commit.
+Please explain the title and the detail clearly, and don't add too many irrelevant changes into one single commit.
 
 ## 3. Opening a Pull-Request
 
