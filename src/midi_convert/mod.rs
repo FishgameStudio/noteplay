@@ -1,1 +1,256 @@
 #![doc = include_str!("./README.md")]
+#![cfg(feature = "midi-convert")]
+
+use crate::Error;
+use crate::midi::{Event, Midi};
+use crate::soundfont::types::{Timbre, freq_to_midi};
+
+use midly::num::{u4, u7, u15, u24, u28};
+use midly::{Format, MetaMessage, MidiMessage, Smf, Timing, TrackEvent, TrackEventKind};
+
+/// Ticks per quarter note (one beat). 480 divides 2, 3, 4 and 8 evenly,
+/// so triplets and 1/32 notes land on exact ticks.
+const TPQ: u16 = 480;
+
+/// Same-tick ordering: tempo first, then releases, then attacks.
+/// Sending a `NoteOff` before a `NoteOn` keeps retriggered keys from overlapping.
+const ORDER_TEMPO: u8 = 0;
+const ORDER_NOTE_OFF: u8 = 1;
+const ORDER_NOTE_ON: u8 = 2;
+
+/// Highest value representable by `u28`.
+const MAX_DELTA: u32 = 0x0FFF_FFFF;
+/// Highest value representable by `u24`.
+const MAX_US_PER_QUARTER: u32 = 0x00FF_FFFF;
+
+/// Rounds a musical position (in beats) to an absolute tick.
+///
+/// Note: Rust float-to-int casts saturate, so NaN and negative inputs collapse
+/// to 0 instead of wrapping. Inputs are already validated as finite and >= 0.
+fn beat_to_tick(beat: f32) -> u32 {
+    (beat * TPQ as f32).round() as u32
+}
+
+/// Converts BPM to the MIDI tempo value: microseconds per quarter note.
+fn us_per_quarter(bpm: f32) -> Result<u32, Error> {
+    let raw = 60_000_000.0 / bpm;
+    let value = raw.round() as u32;
+    if value == 0 || value > MAX_US_PER_QUARTER {
+        return Err(Error::BadMidi(format!(
+            "tempo {bpm} BPM is out of the representable MIDI range"
+        )));
+    }
+    Ok(value)
+}
+
+/// One item of the absolute-tick schedule.
+///
+/// Everything is normalised here: MIDI key as `u7`, velocity as `u7`,
+/// tempo already converted to microseconds per quarter note.
+#[derive(Debug, Clone, Copy)]
+enum Action {
+    Tempo { us_per_q: u32 },
+    NoteOn { key: u7, vel: u7 },
+    NoteOff { key: u7, vel: u7 },
+}
+
+/// A scheduled action pinned to an absolute tick.
+#[derive(Debug, Clone, Copy)]
+struct Sched {
+    tick: u32,
+    order: u8,
+    action: Action,
+}
+
+impl Sched {
+    const fn new(tick: u32, order: u8, action: Action) -> Self {
+        Self {
+            tick,
+            order,
+            action,
+        }
+    }
+}
+
+/// Converts [`Midi`] into the bytes of a standard MIDI file (`.mid`).
+///
+/// The output is a single track (SMF type 0) with `TPQ` ticks per quarter note.
+///
+/// # Errors
+/// - If [`Midi::validate`] rejects the input.
+/// - If a note uses [`Timbre::Default`], which has no mapping to General MIDI.
+/// - If a value cannot be represented by the MIDI format (tempo or delta overflow).
+pub fn convert_to_mid(midi: &Midi) -> Result<Vec<u8>, Error> {
+    midi.validate(None)?;
+
+    // Stage 1: metadata as owned byte strings.
+    //
+    // `to_utf8` allocates a fresh `Vec<u8>`, but each result is bound to its own
+    // immutable `Option<Vec<u8>>`. Those bindings live until the end of the
+    // function, so the `&[u8]` handed to `MetaMessage` outlives the whole track.
+    // Nothing mutates these slots afterwards, so no borrow conflict can occur.
+    let name_bytes = midi.meta.song_name.map(|name| name.to_utf8());
+    let author_bytes = midi.meta.author.map(|author| author.to_utf8());
+    let copyright_bytes = midi.meta.copyright.map(|copy| copy.to_utf8());
+
+    // Stage 2: build the absolute-tick schedule.
+    let mut schedule: Vec<Sched> = Vec::new();
+    let mut now_beat: f32 = 0.0;
+
+    // The initial tempo always goes first, at tick 0.
+    schedule.push(Sched::new(
+        0,
+        ORDER_TEMPO,
+        Action::Tempo {
+            us_per_q: us_per_quarter(midi.tempo.get_tempo())?,
+        },
+    ));
+
+    for event in &midi.events {
+        match event {
+            Event::Normal { notes, delta_beat } => {
+                // `delta_beat` is relative, so advance the musical cursor first.
+                now_beat += *delta_beat;
+                let on_tick = beat_to_tick(now_beat);
+
+                for (freq, duration_beat, timbre, velocity) in notes {
+                    if matches!(timbre, Timbre::Default) {
+                        return Err(Error::BadMidi(
+                            "`Timbre::Default` has no General MIDI instrument mapping".to_string(),
+                        ));
+                    }
+
+                    // `freq_to_midi` already clamps to 0..=127.
+                    let key = freq_to_midi(freq.get_freq());
+                    // Narrowing happens here: i32 -> u8 -> u7. The clamp is cheap insurance
+                    // if the helper's behaviour ever changes.
+                    let key = u7::from(key as u8);
+
+                    // `validate` already guarantees 0..=127.
+                    let vel = u7::from((*velocity).clamp(0, 127) as u8);
+
+                    schedule.push(Sched::new(
+                        on_tick,
+                        ORDER_NOTE_ON,
+                        Action::NoteOn { key, vel },
+                    ));
+
+                    // A zero-length note can never sound, so it gets no release.
+                    if *duration_beat > 0.0 {
+                        let off_tick = beat_to_tick(now_beat + *duration_beat);
+                        // Guarantee strictly positive length in ticks.
+                        let off_tick = off_tick.max(on_tick.saturating_add(1));
+                        schedule.push(Sched::new(
+                            off_tick,
+                            ORDER_NOTE_OFF,
+                            Action::NoteOff {
+                                key,
+                                vel: u7::from(0),
+                            },
+                        ));
+                    }
+                }
+            }
+            Event::TempoChange { tempo } => {
+                // A tempo change carries no duration, so it lands on the cursor.
+                let tick = beat_to_tick(now_beat);
+                schedule.push(Sched::new(
+                    tick,
+                    ORDER_TEMPO,
+                    Action::Tempo {
+                        us_per_q: us_per_quarter(tempo.get_tempo())?,
+                    },
+                ));
+            }
+        }
+    }
+
+    // Stage 3: sort by tick, then by same-tick priority.
+    schedule.sort_by(|a, b| a.tick.cmp(&b.tick).then_with(|| a.order.cmp(&b.order)));
+
+    // Stage 4: emit the track. All deltas are relative to the previous event.
+    let mut track: Vec<TrackEvent> = Vec::new();
+
+    // Metadata sits at tick 0. `as_slice()` makes the `&[u8]` explicit.
+    if let Some(bytes) = &name_bytes
+        && !bytes.is_empty()
+    {
+        track.push(TrackEvent {
+            delta: u28::from(0u32),
+            kind: TrackEventKind::Meta(MetaMessage::TrackName(bytes.as_slice())),
+        });
+    }
+    if let Some(bytes) = &author_bytes
+        && !bytes.is_empty()
+    {
+        track.push(TrackEvent {
+            delta: u28::from(0u32),
+            kind: TrackEventKind::Meta(MetaMessage::Text(bytes.as_slice())),
+        });
+    }
+    if let Some(bytes) = &copyright_bytes
+        && !bytes.is_empty()
+    {
+        track.push(TrackEvent {
+            delta: u28::from(0u32),
+            kind: TrackEventKind::Meta(MetaMessage::Copyright(bytes.as_slice())),
+        });
+    }
+
+    let mut last_tick: u32 = 0;
+
+    for item in &schedule {
+        // The schedule is sorted, so `tick >= last_tick` always holds.
+        let delta = item.tick - last_tick;
+        last_tick = item.tick;
+
+        if delta > MAX_DELTA {
+            return Err(Error::BadMidi(format!(
+                "delta of {delta} ticks exceeds the 28-bit MIDI limit"
+            )));
+        }
+        let delta = u28::from(delta);
+
+        let kind = match item.action {
+            Action::Tempo { us_per_q } => {
+                TrackEventKind::Meta(MetaMessage::Tempo(u24::from(us_per_q)))
+            }
+            Action::NoteOn { key, vel } => TrackEventKind::Midi {
+                // Single channel: no instrument switching yet.
+                // Per-timbre `ProgramChange` would go here once `Timbre` maps to GM.
+                channel: u4::from(0),
+                message: MidiMessage::NoteOn { key, vel },
+            },
+            Action::NoteOff { key, vel } => TrackEventKind::Midi {
+                channel: u4::from(0),
+                message: MidiMessage::NoteOff { key, vel },
+            },
+        };
+
+        track.push(TrackEvent { delta, kind });
+    }
+
+    // EndOfTrack is mandatory.
+    track.push(TrackEvent {
+        delta: u28::from(0u32),
+        kind: TrackEventKind::Meta(MetaMessage::EndOfTrack),
+    });
+
+    // Stage 5: encode. `u15` is the real payload type of `Timing::Metrical`.
+    let header = midly::Header {
+        format: Format::SingleTrack,
+        timing: Timing::Metrical(u15::from(TPQ)),
+    };
+
+    let smf = Smf {
+        header,
+        tracks: vec![track],
+    };
+
+    let mut out: Vec<u8> = Vec::new();
+    // `write` expects `midly::io::Write`; `write_std` is the std::io variant.
+    smf.write_std(&mut out)
+        .map_err(|e| Error::BadMidi(format!("failed to encode MIDI: {e}")))?;
+
+    Ok(out)
+}
