@@ -90,6 +90,13 @@ impl NotePlayer {
     /// # Errors
     /// - If the format of the input is invalid.
     /// - If failed to open the default sink.
+    /// # Example
+    /// ```should_panic
+    /// # use noteplay::core::NotePlayer;
+    /// # let some_valid_bytes = &[];
+    /// NotePlayer::with_soundfont_bytes(some_valid_bytes)?;
+    /// # Ok::<(), noteplay::Error>(())
+    /// ```
     pub fn with_soundfont_bytes(bytes: &[u8]) -> Result<Self, Error> {
         let mut s = Self::new()?;
         s.set_soundfont_from_bytes(bytes)?;

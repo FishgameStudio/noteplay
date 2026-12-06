@@ -377,6 +377,13 @@ impl Midi {
     ///
     /// # Errors
     /// If the validation didn't pass.
+    ///
+    /// # Example
+    /// ```
+    /// # use noteplay::midi::Midi;
+    /// let uninitialized_midi = Midi::new();
+    /// uninitialized_midi.validate().expect_err();
+    /// ```
     pub fn validate(&self, np: Option<&NotePlayer>) -> Result<(), Error> {
         #[inline]
         fn assert(cond: bool, msg: &str) -> Result<(), Error> {
@@ -535,6 +542,11 @@ impl<'a> EventRaw<'a> {
         }
     }
     /// Create a new [`EventRaw`] object with specified `delta_beat`.
+    /// # Example
+    /// ```
+    /// # use noteplay::midi::EventRaw;
+    /// let e = EventRaw::with_delta_beat(1.0);
+    /// ```
     #[must_use]
     pub const fn with_delta_beat(delta_beat: f32) -> Self {
         Self::Normal {

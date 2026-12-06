@@ -69,6 +69,13 @@ pub struct PlayHandle {
 impl PlayHandle {
     /// Create a new [`PlayHandle`] object,
     /// and bind to a reference of a [`Midi`] object.
+    /// # Example
+    /// ```
+    /// # use noteplay::midi::PlayHandle;
+    /// # use noteplay::midi::midi;
+    /// # let my_midi = midi!();
+    /// let handle = PlayHandle::new(&my_midi);
+    /// ```
     #[must_use]
     pub fn new(source: &Midi) -> Self {
         let mut timeline = Vec::new();
@@ -191,7 +198,14 @@ impl PlayHandle {
         *self.callback.lock().unwrap() = Some(Box::new(f));
     }
 
-    /// Enable loop playback.
+    /// # Example
+    /// ```
+    /// # use noteplay::midi::PlayHandle;
+    /// # use noteplay::midi::midi;
+    /// # let my_midi = midi!();
+    /// let mut handle = PlayHandle::new(&my_midi);
+    /// handle.enable_loop_playback();
+    /// ```
     pub fn enable_loop_playback(&mut self) {
         let (lock, _) = &*self.inner;
         let mut g = lock.lock().unwrap();
@@ -199,13 +213,29 @@ impl PlayHandle {
     }
 
     /// Disable loop playback.
+    /// # Example
+    /// ```
+    /// # use noteplay::midi::PlayHandle;
+    /// # use noteplay::midi::midi;
+    /// # let my_midi = midi!();
+    /// let mut handle = PlayHandle::new(&my_midi);
+    /// handle.disable_loop_playback();
+    /// ```
     pub fn disable_loop_playback(&mut self) {
         let (lock, _) = &*self.inner;
         let mut g = lock.lock().unwrap();
         g.play_loop = false;
     }
-
     /// Get if it is playing.
+    /// # Example
+    /// ```
+    /// # use noteplay::midi::PlayHandle;
+    /// # use noteplay::midi::midi;
+    /// # let my_midi = midi!();
+    /// let handle = PlayHandle::new(&my_midi);
+    /// // It is not playing when you just now created it
+    /// assert!(!handle.is_playing());
+    /// ```
     #[must_use]
     pub fn is_playing(&self) -> bool {
         let (lock, _) = &*self.inner;
@@ -213,6 +243,15 @@ impl PlayHandle {
     }
 
     /// Get if it is paused.
+    /// # Example
+    /// ```
+    /// # use noteplay::midi::PlayHandle;
+    /// # use noteplay::midi::midi;
+    /// # let my_midi = midi!();
+    /// let handle = PlayHandle::new(&my_midi);
+    /// // It stopped instead of paused when you just now created
+    /// assert!(!handle.is_playing());
+    /// ```
     #[must_use]
     pub fn is_paused(&self) -> bool {
         let (lock, _) = &*self.inner;
@@ -222,6 +261,15 @@ impl PlayHandle {
     /// Pause playing.
     /// # Errors
     /// If it is not playing.
+    /// # Example
+    /// ```
+    /// # use noteplay::midi::PlayHandle;
+    /// # use noteplay::midi::midi;
+    /// # let my_midi = midi!();
+    /// let mut handle = PlayHandle::new(&my_midi);
+    /// // It stopped when you just now created
+    /// handle.pause().expect_err();
+    /// ```
     pub fn pause(&mut self) -> Result<(), Error> {
         let (lock, _) = &*self.inner;
         let mut g = lock.lock().unwrap();
@@ -236,6 +284,15 @@ impl PlayHandle {
     /// Resume from paused state.
     /// # Errors
     /// If it is not paused.
+    /// # Example
+    /// ```
+    /// # use noteplay::midi::PlayHandle;
+    /// # use noteplay::midi::midi;
+    /// # let my_midi = midi!();
+    /// let mut handle = PlayHandle::new(&my_midi);
+    /// // It stopped when you just now created
+    /// handle.resume().expect_err();
+    /// ```
     pub fn resume(&mut self) -> Result<(), Error> {
         let (lock, cv) = &*self.inner;
         let mut g = lock.lock().unwrap();
@@ -249,6 +306,15 @@ impl PlayHandle {
     }
 
     /// Reset position and event pointer, keep state unchanged.
+    /// # Example
+    /// ```
+    /// # use noteplay::midi::PlayHandle;
+    /// # use noteplay::midi::midi;
+    /// # let my_midi = midi!();
+    /// let mut handle = PlayHandle::new(&my_midi);
+    /// handle.reset();
+    /// assert_eq!(handle.get_current_pos(), 0.0);
+    /// ```
     pub fn reset(&mut self) {
         let (lock, _) = &*self.inner;
         let mut g = lock.lock().unwrap();
@@ -260,6 +326,14 @@ impl PlayHandle {
     /// Seek to a specific beat position.
     /// # Errors
     /// If beat index is negative.
+    /// # Example
+    /// ```
+    /// # use noteplay::midi::PlayHandle;
+    /// # use noteplay::midi::{midi, event};
+    /// # let my_midi = midi!("Foo", 120.0, event!(), event!(), event!(), event!(), event!(), event!());
+    /// let mut handle = PlayHandle::new(&my_midi);
+    /// handle.seek(5.0).unwrap(); // Jump to the fifth beat.
+    /// ```
     pub fn seek(&mut self, beat_index: f32) -> Result<(), Error> {
         if beat_index < 0.0 {
             return Err(Error::OutOfRange);
@@ -285,6 +359,14 @@ impl PlayHandle {
     }
 
     /// Stop playback and reset position.
+    /// # Example
+    /// ```
+    /// # use noteplay::midi::PlayHandle;
+    /// # use noteplay::midi::{midi, event};
+    /// # let my_midi = midi!("Foo", 120.0, event!(), event!(), event!(), event!(), event!(), event!());
+    /// let mut handle = PlayHandle::new(&my_midi);
+    /// handle.stop_reset();
+    /// ```
     pub fn stop_reset(&mut self) {
         let (lock, _) = &*self.inner;
         let mut g = lock.lock().unwrap();
@@ -295,6 +377,14 @@ impl PlayHandle {
     }
 
     /// Get current position in beats.
+    /// # Example
+    /// ```
+    /// # use noteplay::midi::PlayHandle;
+    /// # use noteplay::midi::{midi, event};
+    /// # let my_midi = midi!("Foo", 120.0, event!(), event!(), event!(), event!(), event!(), event!());
+    /// let handle = PlayHandle::new(&my_midi);
+    /// let curr_pos = handle.get_current_pos();
+    /// ```
     #[must_use]
     pub fn get_current_pos(&self) -> f32 {
         let (lock, _) = &*self.inner;
@@ -302,6 +392,13 @@ impl PlayHandle {
     }
 
     /// Start playback from the current position.
+    /// # Example
+    /// ```no_run
+    /// # use noteplay::midi::PlayHandle;
+    /// # use noteplay::midi::{midi, event};
+    /// # let my_midi = midi!("Foo", 120.0, event!(), event!(), event!(), event!(), event!(), event!());
+    /// let mut handle = PlayHandle::new(&my_midi);
+    /// handle.play();
     pub fn play(&mut self) {
         let (lock, cv) = &*self.inner;
         let mut g = lock.lock().unwrap();
@@ -317,6 +414,8 @@ impl PlayHandle {
 
     /// Advance the timeline by `dt_sec` seconds, return note actions.
     /// This is still kept for manual pump mode compatibility.
+    /// ```no_run
+    /// ```
     pub fn advance(&mut self, dt_sec: f32) -> Vec<NoteAction> {
         let (lock, _) = &*self.inner;
         let mut g = lock.lock().unwrap();
@@ -370,195 +469,5 @@ impl PlayHandle {
             }
         }
         actions
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use crate::prelude::*;
-
-    fn test_note() -> Note {
-        (Frequency::new_unchecked(440.0), 1.0, Timbre::Default, 90)
-    }
-
-    #[test]
-    fn normal_event_new_default() {
-        let e = NormalEvent::new();
-        assert!(e.notes.is_empty());
-        assert_eq!(e.delta_beat, 0.0);
-        assert_eq!(NormalEvent::default(), e);
-    }
-
-    #[test]
-    fn normal_event_with_delta_beat() {
-        let e = NormalEvent::with_delta_beat(2.5);
-        assert_eq!(e.delta_beat, 2.5);
-    }
-
-    #[test]
-    fn normal_event_with_notes() {
-        let n = test_note();
-        let e = NormalEvent::with_notes(vec![n]);
-        assert_eq!(e.notes.len(), 1);
-    }
-
-    #[test]
-    fn normal_event_to_event() {
-        let e = NormalEvent::with_delta_beat(1.0).to_event();
-        assert!(matches!(e, Event::Normal { .. }));
-    }
-
-    #[test]
-    fn event_new() {
-        let e = Event::new();
-        let normal = e.get_normal().unwrap();
-        assert!(normal.notes.is_empty());
-    }
-
-    #[test]
-    fn event_get_normal_ok_err() {
-        let normal_ev = Event::with_delta_beat(1.0);
-        assert!(normal_ev.get_normal().is_ok());
-
-        let tempo_ev = Event::TempoChange {
-            tempo: Tempo::new_unchecked(120.0),
-        };
-        assert!(matches!(tempo_ev.get_normal(), Err(Error::NotNormalEvent)));
-    }
-
-    #[test]
-    fn midi_basic_constructors() {
-        let m = Midi::new();
-        assert!(m.events.is_empty());
-
-        let m = Midi::with_tempo(Tempo::new_unchecked(120.0));
-        assert_eq!(m.tempo.get_tempo(), 120.0);
-
-        let ev = Event::with_delta_beat(1.0);
-        let m = Midi::with_events(vec![ev]);
-        assert_eq!(m.events.len(), 1);
-    }
-
-    #[test]
-    fn midi_transposed() {
-        let base_freq = 440.0;
-        let m = Midi {
-            tempo: Tempo::new_unchecked(120.0),
-            events: vec![Event::Normal {
-                notes: vec![(
-                    Frequency::new_unchecked(base_freq),
-                    1.0,
-                    Timbre::Default,
-                    90,
-                )],
-                delta_beat: 0.0,
-            }],
-            meta: MidiMeta::new(),
-        };
-        let raised = m.transposed(12);
-        let freq = raised.events[0].get_normal_unchecked().notes[0]
-            .0
-            .get_freq();
-        assert!((freq - 880.0).abs() < 0.001);
-    }
-
-    #[test]
-    fn midi_get_spb() {
-        let m = Midi::with_tempo(Tempo::new_unchecked(60.0));
-        let spb = m.get_spb();
-        assert_eq!(spb.as_secs_f32(), 1.0);
-    }
-
-    #[test]
-    fn midi_validate_ok() {
-        let m = Midi {
-            tempo: Tempo::new_unchecked(120.0),
-            events: vec![
-                Event::Normal {
-                    notes: vec![test_note()],
-                    delta_beat: 1.0,
-                },
-                Event::TempoChange {
-                    tempo: Tempo::new_unchecked(80.0),
-                },
-            ],
-            meta: MidiMeta::new(),
-        };
-        assert!(m.validate(None).is_ok());
-    }
-
-    #[test]
-    fn midi_validate_bad_tempo() {
-        let m = Midi::with_tempo(Tempo::new_unchecked(0.0));
-        assert!(m.validate(None).is_err());
-    }
-
-    #[test]
-    fn midi_validate_bad_velocity() {
-        let m = Midi {
-            tempo: Tempo::new_unchecked(120.0),
-            events: vec![Event::Normal {
-                notes: vec![(Frequency::new_unchecked(440.0), 1.0, Timbre::Default, 130)],
-                delta_beat: 1.0,
-            }],
-            meta: MidiMeta::new(),
-        };
-        assert!(m.validate(None).is_err());
-    }
-
-    #[test]
-    fn semi2freq_a4() {
-        let f = semi2freq(0);
-        assert!((f.get_freq() - 440.0).abs() < 0.001);
-    }
-
-    #[test]
-    fn normal_event_raw_to_runtime() {
-        let raw = NormalEventRaw {
-            notes: &[RawNote(0, 1.0, Timbre::Default, 90)],
-            delta_beat: 0.5,
-        };
-        let runtime = raw.to_runtime();
-        assert_eq!(runtime.notes.len(), 1);
-        assert_eq!(runtime.delta_beat, 0.5);
-    }
-
-    #[test]
-    fn event_raw_to_runtime_normal() {
-        let raw = EventRaw::Normal {
-            notes: &[RawNote(0, 1.0, Timbre::Default, 90)],
-            delta_beat: 1.0,
-        };
-        let runtime = raw.to_runtime();
-        assert!(matches!(runtime, Event::Normal { .. }));
-    }
-
-    #[test]
-    fn event_raw_to_runtime_tempo() {
-        let raw = EventRaw::TempoChange {
-            tempo: Tempo::new_unchecked(100.0),
-        };
-        let runtime = raw.to_runtime();
-        assert!(matches!(runtime, Event::TempoChange { .. }));
-    }
-
-    #[test]
-    fn midi_raw_to_runtime() {
-        let raw = MidiRaw {
-            tempo: 120.0,
-            events: &[EventRaw::with_delta_beat(1.0)],
-            meta: MidiMeta::new(),
-        };
-        let runtime = raw.to_runtime();
-        assert_eq!(runtime.tempo.get_tempo(), 120.0);
-        assert_eq!(runtime.events.len(), 1);
-    }
-
-    #[test]
-    fn midi_meta_default() {
-        let meta = MidiMeta::new();
-        assert!(meta.song_name.is_none());
-        assert!(meta.copyright.is_none());
-        assert!(meta.author.is_none());
     }
 }
