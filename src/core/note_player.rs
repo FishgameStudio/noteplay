@@ -74,6 +74,27 @@ impl NotePlayer {
             synth,
         })
     }
+    /// Create a new [`NotePlayer`] with specified soundfont.
+    /// # Errors
+    /// - If the path is nonexist.
+    /// - If failed to open the default sink.
+    pub fn with_soundfont<P>(path: P) -> Result<Self, Error>
+    where
+        P: AsRef<Path>,
+    {
+        let mut s = Self::new()?;
+        s.set_soundfont(path)?;
+        Ok(s)
+    }
+    /// Create a new [`NotePlayer`] with specified soundfont bytes.
+    /// # Errors
+    /// - If the format of the input is invalid.
+    /// - If failed to open the default sink.
+    pub fn with_soundfont_bytes(bytes: &[u8]) -> Result<Self, Error> {
+        let mut s = Self::new()?;
+        s.set_soundfont_from_bytes(bytes)?;
+        Ok(s)
+    }
 
     /// Get the timbre.
     #[must_use]
