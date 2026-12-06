@@ -119,7 +119,8 @@ impl MidiPlayer {
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// let mut player = NotePlayer::new()?;
     /// let song = Midi::with_tempo(Tempo::new_unchecked(120.0));
-    /// MidiPlayer::loop_play(&song, &mut player);
+    /// MidiPlayer::loop_play(&song, &mut player)?;
+    /// Ok(())
     /// # }
     /// ```
     pub fn loop_play(midi: &Midi, np: &mut NotePlayer) -> Result<!, Error> {
