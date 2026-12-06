@@ -189,10 +189,7 @@ impl<const N: usize> FixedString<N> {
     #[must_use]
     pub fn trim_end_null(&self) -> String {
         let slice = self.buf.as_slice();
-        let end_pos = slice
-            .iter()
-            .rposition(|&c| c != '\0')
-            .map_or(0, |i| i + 1);
+        let end_pos = slice.iter().rposition(|&c| c != '\0').map_or(0, |i| i + 1);
         slice[0..end_pos].iter().collect::<String>()
     }
     /// Const version: convert &str to `FixedString`, truncate / pad '\0'.
