@@ -412,8 +412,7 @@ impl Midi {
                         assert(
                             (0..=127).contains(velocity),
                             &format!(
-                                "'{}' is not a valid velocity: event at index {idx} is invalid",
-                                velocity,
+                                "'{velocity}' is not a valid velocity: event at index {idx} is invalid",
                             ),
                         )?;
                     }
@@ -494,7 +493,7 @@ impl<'a> NormalEventRaw<'a> {
         }
     }
 }
-impl<'a> Default for NormalEventRaw<'a> {
+impl Default for NormalEventRaw<'_> {
     fn default() -> Self {
         Self::new()
     }
@@ -592,7 +591,7 @@ impl<'a> EventRaw<'a> {
         }
     }
 }
-impl<'a> Default for EventRaw<'a> {
+impl Default for EventRaw<'_> {
     fn default() -> Self {
         Self::new()
     }
@@ -610,7 +609,7 @@ pub struct MidiRaw<'a> {
     /// Metadata.
     pub meta: MidiMeta,
 }
-impl<'a> MidiRaw<'a> {
+impl MidiRaw<'_> {
     /// Create a new [`MidiRaw`] object.
     ///
     /// # Example
@@ -643,7 +642,7 @@ impl<'a> MidiRaw<'a> {
         }
     }
 }
-impl<'a> Default for MidiRaw<'a> {
+impl Default for MidiRaw<'_> {
     fn default() -> Self {
         Self::new()
     }

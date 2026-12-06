@@ -192,8 +192,7 @@ impl<const N: usize> FixedString<N> {
         let end_pos = slice
             .iter()
             .rposition(|&c| c != '\0')
-            .map(|i| i + 1)
-            .unwrap_or(0);
+            .map_or(0, |i| i + 1);
         slice[0..end_pos].iter().collect::<String>()
     }
     /// Const version: convert &str to `FixedString`, truncate / pad '\0'.

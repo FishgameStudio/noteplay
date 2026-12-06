@@ -73,7 +73,7 @@ pub fn serialize(midi: &Midi) -> Bytes {
                 event_buffer.extend(&1u8.to_le_bytes());
                 event_buffer.extend(tempo.get_tempo().to_le_bytes());
             }
-        };
+        }
         buf.extend(event_buffer);
     }
 

@@ -60,11 +60,11 @@ pub fn parse_chord(
     if let Some(&c) = it.peek()
         && (c == '#' || c == 'B')
     {
-        acc = &chord[offset..offset + 1];
+        acc = &chord[offset..=offset];
         offset += 1;
     }
 
-    let root_note = format!("{}{}{}", base, acc, root_octave);
+    let root_note = format!("{base}{acc}{root_octave}");
     let root_semi = note2semi(&root_note);
     let mut suffix = &chord[offset..];
 
@@ -173,16 +173,16 @@ pub fn parse_chord(
         } else if suffix.starts_with("11") {
             tones.push(17);
             suffix = &suffix[2..];
-        } else if suffix.starts_with("7") {
+        } else if suffix.starts_with('7') {
             tones.push(10);
             suffix = &suffix[1..];
-        } else if suffix.starts_with("6") {
+        } else if suffix.starts_with('6') {
             tones.push(9);
             suffix = &suffix[1..];
-        } else if suffix.starts_with("9") {
+        } else if suffix.starts_with('9') {
             tones.push(14);
             suffix = &suffix[1..];
-        } else if suffix.starts_with("M") {
+        } else if suffix.starts_with('M') {
             if is_sus {
                 return Err(Error::InvalidChord("sus chord cannot be minor".into()));
             }
