@@ -49,7 +49,7 @@ fn us_per_quarter(bpm: f32) -> Result<u32, Error> {
 ///
 /// Everything is normalised here: MIDI key as `u7`, velocity as `u7`,
 /// tempo already converted to microseconds per quarter note.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Action {
     Tempo { us_per_q: u32 },
     ProgramChange { channel: u4, program: u7 },
