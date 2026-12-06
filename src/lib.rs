@@ -181,6 +181,12 @@ pub enum Error {
     /// Bad midi.
     #[error("Bad midi: {0}")]
     BadMidi(String), // the `String` is the reason.
+    /// Stop a playback when it is not playing.
+    #[error("Stop a playback when it is not playing")]
+    InopportuneStop,
+    /// Out of range.
+    #[error("Out of range")]
+    OutOfRange,
 }
 
 #[cfg(test)]

@@ -3,6 +3,7 @@
 pub(crate) mod deserializer;
 pub(crate) mod fixed_string;
 pub(crate) mod macros;
+pub(crate) mod play_handle;
 pub(crate) mod player;
 pub(crate) mod serializer;
 pub(crate) mod types;
@@ -10,6 +11,7 @@ pub(crate) mod types;
 pub use deserializer::deserialize;
 pub use fixed_string::{FixedString, FixedStringParseError};
 pub use macros::{event, event_const, midi, midi_const, repeat, tempo_change, tempo_change_const};
+pub use play_handle::{NoteAction, PlayHandle, PlayState};
 pub use player::MidiPlayer;
 pub use serializer::serialize;
 pub use types::{

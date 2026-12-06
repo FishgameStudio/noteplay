@@ -534,6 +534,14 @@ impl<'a> EventRaw<'a> {
             delta_beat: 0.0,
         }
     }
+    /// Create a new [`EventRaw`] object with specified `delta_beat`.
+    #[must_use]
+    pub const fn with_delta_beat(delta_beat: f32) -> Self {
+        Self::Normal {
+            notes: &[],
+            delta_beat,
+        }
+    }
 
     /// Returns a [`NormalEventRaw`] (aka the [`EventRaw::Normal`] enumeration) if it is,
     /// or returns an [`Err`] value if not.
