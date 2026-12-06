@@ -382,7 +382,7 @@ impl Midi {
     /// ```
     /// # use noteplay::midi::Midi;
     /// let uninitialized_midi = Midi::new();
-    /// uninitialized_midi.validate().expect_err();
+    /// uninitialized_midi.validate(None).expect_err("");
     /// ```
     pub fn validate(&self, np: Option<&NotePlayer>) -> Result<(), Error> {
         #[inline]

@@ -268,7 +268,7 @@ impl PlayHandle {
     /// # let my_midi = midi!();
     /// let mut handle = PlayHandle::new(&my_midi);
     /// // It stopped when you just now created
-    /// handle.pause().expect_err();
+    /// handle.pause().expect_err("");
     /// ```
     pub fn pause(&mut self) -> Result<(), Error> {
         let (lock, _) = &*self.inner;
@@ -291,7 +291,7 @@ impl PlayHandle {
     /// # let my_midi = midi!();
     /// let mut handle = PlayHandle::new(&my_midi);
     /// // It stopped when you just now created
-    /// handle.resume().expect_err();
+    /// handle.resume().expect_err("");
     /// ```
     pub fn resume(&mut self) -> Result<(), Error> {
         let (lock, cv) = &*self.inner;
@@ -414,7 +414,7 @@ impl PlayHandle {
 
     /// Advance the timeline by `dt_sec` seconds, return note actions.
     /// This is still kept for manual pump mode compatibility.
-    /// ```no_run
+    /// ```text
     /// ```
     pub fn advance(&mut self, dt_sec: f32) -> Vec<NoteAction> {
         let (lock, _) = &*self.inner;
