@@ -29,7 +29,7 @@ Noteplay is designed for small applications and examples that need musical sched
 | --- | --- |
 | `songs` | Ready-made `MidiRaw` songs through [`noteplay::songs`](https://docs.rs/noteplay/latest/noteplay/songs/) |
 | `sf2` | The bundled `TIMGM6MB` SoundFont through [`noteplay::builtin_sf2`](https://docs.rs/noteplay/latest/noteplay/builtin_sf2/) |
-| `midi-convert` | Enable conversion between QMid and standard MIDI files. |
+| `convert` | Enable conversion between QMid and other audio files. |
 | `full` | Enables all features |
 
 The default feature set is empty, so core playback, chords, MIDI structures, and QMid support are always available.
