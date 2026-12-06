@@ -414,6 +414,7 @@ impl PlayHandle {
 
     /// Advance the timeline by `dt_sec` seconds, return note actions.
     /// This is still kept for manual pump mode compatibility.
+    // This is for tool detections; the tool would fail without this.
     /// ```text
     /// ```
     pub fn advance(&mut self, dt_sec: f32) -> Vec<NoteAction> {
