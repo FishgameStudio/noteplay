@@ -3,6 +3,7 @@
 use std::time::Duration;
 
 use crate::Error;
+use crate::core::NotePlayer;
 use crate::midi::fixed_string::FixedString;
 use crate::{
     core::types::{Frequency, Semitones, Tempo},
@@ -364,6 +365,68 @@ impl Midi {
     #[must_use]
     pub fn get_spb(&self) -> Duration {
         Duration::from_secs_f32(60.0 / self.tempo.get_tempo())
+    }
+    /// Validate this [`Midi`] object and a [`NotePlayer`] object (if you have).
+    ///
+    /// **What checked:**
+    /// - Tempo must be finite and greater than 0.
+    /// - For normal events:
+    ///   Delta beat, duration and velocity must be finite and positive.
+    /// - For tempo change:
+    ///   The new tempo must be finite and greater than 0.
+    ///
+    /// # Errors
+    /// If the validation didn't pass.
+    pub fn validate(&self, np: Option<&NotePlayer>) -> Result<(), Error> {
+        #[inline]
+        fn assert(cond: bool, msg: &str) -> Result<(), Error> {
+            if cond {
+                Ok(())
+            } else {
+                Err(Error::BadMidi(msg.to_string()))
+            }
+        }
+        assert(
+            self.tempo.get_tempo() > 0.0 && self.tempo.get_tempo().is_finite(),
+            "the tempo is invalid",
+        )?;
+        if let Some(np) = np {
+            assert(
+                np.synth.is_ready(),
+                "Synthesizer not ready for the note player",
+            )?;
+        }
+
+        for (idx, event) in self.events.iter().enumerate() {
+            match event {
+                Event::Normal { notes, delta_beat } => {
+                    assert(
+                        delta_beat.is_finite() && *delta_beat >= 0.0,
+                        &format!("Delta beat is invalid: event at index {idx} is invalid"),
+                    )?;
+                    for (_, duration, _, velocity) in notes {
+                        assert(
+                            duration.is_finite() && *duration >= 0.0,
+                            "Note duration is invalid",
+                        )?;
+                        assert(
+                            (0..=127).contains(velocity),
+                            &format!(
+                                "'{}' is not a valid velocity: event at index {idx} is invalid",
+                                velocity,
+                            ),
+                        )?;
+                    }
+                }
+                Event::TempoChange { tempo } => {
+                    assert(
+                        tempo.get_tempo().is_finite() && tempo.get_tempo() > 0.0,
+                        &format!("Tempo change is invalid: event at index {idx} is invalid"),
+                    )?;
+                }
+            }
+        }
+        Ok(())
     }
 }
 impl Default for Midi {

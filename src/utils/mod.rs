@@ -215,7 +215,7 @@ where
     let midi = crate::midi::deserializer::deserialize(bytes)?;
     let mut np = crate::core::note_player::NotePlayer::new()?;
     np.set_sf(sf)?;
-    crate::midi::player::MidiPlayer::play(&midi, &mut np);
+    crate::midi::player::MidiPlayer::play(&midi, &mut np)?;
     Ok(())
 }
 /// Get metadata from .qmid files.

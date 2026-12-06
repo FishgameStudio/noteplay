@@ -1,4 +1,5 @@
 //! Player for deserialized structure.
+use crate::Error;
 use crate::core::note_player::NotePlayer;
 use crate::midi::types::{Event, Midi};
 use std::time::Duration;
@@ -40,8 +41,11 @@ impl MidiPlayer {
     /// Notes are played for 95% of their specified duration to add a short articulation gap
     /// without shifting event start times.
     ///
-    /// # Panics
+    /// # Errors
     /// If the [`Midi`] is invalid or the [`NotePlayer`] didn't be initialized soundfont.
+    ///
+    /// # Panics
+    /// If some erroneous values occurred during the playback.
     ///
     /// # Example
     /// ```no_run
@@ -50,50 +54,14 @@ impl MidiPlayer {
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// let mut player = NotePlayer::new()?;
     /// let song = Midi::with_tempo(Tempo::new_unchecked(120.0));
-    /// MidiPlayer::play(&song, &mut player);
+    /// MidiPlayer::play(&song, &mut player)?;
     /// # Ok(())
     /// # }
     /// ```
-    pub fn play(midi: &Midi, np: &mut NotePlayer) {
+    pub fn play(midi: &Midi, np: &mut NotePlayer) -> Result<(), Error> {
         ////// VALIDATION //////
 
-        assert!(
-            midi.tempo.get_tempo() > 0.0 && midi.tempo.get_tempo().is_finite(),
-            "Tempo is invalid: '{}' is not a valid BPM number",
-            midi.tempo.get_tempo(),
-        );
-        assert!(
-            np.synth.is_ready(),
-            "Synthesizer not ready for the note player"
-        );
-
-        for (idx, event) in midi.events.iter().enumerate() {
-            match event {
-                Event::Normal { notes, delta_beat } => {
-                    assert!(
-                        delta_beat.is_finite() && *delta_beat >= 0.0,
-                        "Delta beat is invalid: event at index {idx} is invalid"
-                    );
-                    for (_, duration, _, velocity) in notes {
-                        assert!(
-                            duration.is_finite() && *duration >= 0.0,
-                            "Note duration is invalid"
-                        );
-                        assert!(
-                            (0..=127).contains(velocity),
-                            "'{}' is not a valid velocity: event at index {idx} is invalid",
-                            velocity
-                        );
-                    }
-                }
-                Event::TempoChange { tempo } => {
-                    assert!(
-                        tempo.get_tempo().is_finite() && tempo.get_tempo() > 0.0,
-                        "Tempo change is invalid: event at index {idx} is invalid"
-                    );
-                }
-            }
-        }
+        midi.validate(Some(np))?;
 
         ////// PLAYBACK //////
 
@@ -132,6 +100,8 @@ impl MidiPlayer {
         NotePlayer::rest(Duration::from_secs_f32(
             remaining_playback_beats(&midi.events) * sec_per_beat,
         ));
+
+        Ok(())
     }
 
     /// Loop play a Midi struct synchronously.
@@ -152,9 +122,9 @@ impl MidiPlayer {
     /// MidiPlayer::loop_play(&song, &mut player);
     /// # }
     /// ```
-    pub fn loop_play(midi: &Midi, np: &mut NotePlayer) -> ! {
+    pub fn loop_play(midi: &Midi, np: &mut NotePlayer) -> Result<!, Error> {
         loop {
-            Self::play(midi, np);
+            Self::play(midi, np)?;
         }
     }
 }

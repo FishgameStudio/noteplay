@@ -174,6 +174,13 @@ pub enum Error {
     /// Assertion that not a normal event failed.
     #[error("Assertion that not a normal event failed")]
     NotNormalEvent,
+    /// Encountered a Default timbre while midi conversion.
+    #[cfg(feature = "midi-convert")]
+    #[error("encountered default timbre during MIDI conversion (event index {0})")]
+    DefaultTimbreInMidiConversion(usize),
+    /// Bad midi.
+    #[error("Bad midi: {0}")]
+    BadMidi(String), // the `String` is the reason.
 }
 
 #[cfg(test)]
