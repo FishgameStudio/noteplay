@@ -56,8 +56,6 @@
 //! - [`soundfont`] loads `SoundFont` 2 data and exposes GM Level 1 timbres.
 //! - [`utils`] provides chord parsing and convenient file helpers.
 //! - [`prelude`] exports commonly used types and functions for quick imports.
-//! - [`songs`] and [`builtin_sf2`] are available with the `songs` and `sf2`
-//!   features respectively. The `full` feature enables both.
 //!
 //! ## Quick example
 //!
@@ -78,19 +76,22 @@
 //!
 //! ## Feature selection
 //!
-//! - No features: core playback, chord utilities, MIDI types, and `QMid` support.
-//! - `songs`: built-in note arrangements.
-//! - `sf2`: bundled `TIMGM6MB` `SoundFont` data.
-//! - `full`: enables `songs` and `sf2`.
+//! | Cargo feature | Adds |
+//! | --- | --- |
+//! | `songs` | Ready-made `MidiRaw` songs through [`mod@songs`] |
+//! | `sf2` | The bundled `TIMGM6MB` `SoundFont` through [`mod@builtin_sf2`] |
+//! | `convert` | Enables conversion between `QMid` and other audio files. |
+//! | `full` | Enables all features |
 //!
 //! View the [crate documentation](https://docs.rs/noteplay/latest/noteplay).
 
 #[doc = include_str!("../README.md")]
 #[cfg(doctest)]
 pub struct ReadmeDoctests;
-
 #[cfg(feature = "sf2")]
 pub mod builtin_sf2;
+#[cfg(feature = "convert")]
+pub mod convert;
 #[cfg(feature = "songs")]
 pub mod songs;
 
