@@ -11,7 +11,7 @@ use std::time::Duration;
 /// Enumeration of musical instruments.
 ///
 /// The values of the enumerations follow GM Level 1 standards.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TryFromPrimitive)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TryFromPrimitive, Hash)]
 #[repr(i32)]
 #[allow(missing_docs)] // These enumerations don't even need to be documented, right?
 pub enum Timbre {

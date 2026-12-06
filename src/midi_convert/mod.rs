@@ -4,6 +4,7 @@
 use crate::Error;
 use crate::midi::{Event, Midi};
 use crate::soundfont::types::{Timbre, freq_to_midi};
+use std::collections::HashMap;
 
 use midly::num::{u4, u7, u15, u24, u28};
 use midly::{Format, MetaMessage, MidiMessage, Smf, Timing, TrackEvent, TrackEventKind};
@@ -12,11 +13,12 @@ use midly::{Format, MetaMessage, MidiMessage, Smf, Timing, TrackEvent, TrackEven
 /// so triplets and 1/32 notes land on exact ticks.
 const TPQ: u16 = 480;
 
-/// Same-tick ordering: tempo first, then releases, then attacks.
+/// Same-tick ordering: tempo first, then program change, then releases, then attacks.
 /// Sending a `NoteOff` before a `NoteOn` keeps retriggered keys from overlapping.
 const ORDER_TEMPO: u8 = 0;
-const ORDER_NOTE_OFF: u8 = 1;
-const ORDER_NOTE_ON: u8 = 2;
+const ORDER_PROGRAM_CHANGE: u8 = 1;
+const ORDER_NOTE_OFF: u8 = 2;
+const ORDER_NOTE_ON: u8 = 3;
 
 /// Highest value representable by `u28`.
 const MAX_DELTA: u32 = 0x0FFF_FFFF;
@@ -50,8 +52,9 @@ fn us_per_quarter(bpm: f32) -> Result<u32, Error> {
 #[derive(Debug, Clone, Copy)]
 enum Action {
     Tempo { us_per_q: u32 },
-    NoteOn { key: u7, vel: u7 },
-    NoteOff { key: u7, vel: u7 },
+    ProgramChange { channel: u4, program: u7 },
+    NoteOn { channel: u4, key: u7, vel: u7 },
+    NoteOff { channel: u4, key: u7, vel: u7 },
 }
 
 /// A scheduled action pinned to an absolute tick.
@@ -79,6 +82,7 @@ impl Sched {
 /// # Errors
 /// - If [`Midi::validate`] rejects the input.
 /// - If a note uses [`Timbre::Default`], which has no mapping to General MIDI.
+/// - If timbre's program number exceeds GM range 0..=127.
 /// - If a value cannot be represented by the MIDI format (tempo or delta overflow).
 pub fn convert_to_mid(midi: &Midi) -> Result<Vec<u8>, Error> {
     midi.validate(None)?;
@@ -97,6 +101,19 @@ pub fn convert_to_mid(midi: &Midi) -> Result<Vec<u8>, Error> {
     let mut schedule: Vec<Sched> = Vec::new();
     let mut now_beat: f32 = 0.0;
 
+    // Map timbre to assigned MIDI channel, skip channel 9 (percussion).
+    let mut timbre_channel: HashMap<Timbre, u4> = HashMap::new();
+    let mut next_channel: u8 = 0;
+    let mut alloc_channel = || -> u4 {
+        loop {
+            let ch = next_channel;
+            next_channel = (next_channel + 1) % 16;
+            if ch != 9 {
+                return u4::from(ch);
+            }
+        }
+    };
+
     // The initial tempo always goes first, at tick 0.
     schedule.push(Sched::new(
         0,
@@ -114,17 +131,41 @@ pub fn convert_to_mid(midi: &Midi) -> Result<Vec<u8>, Error> {
                 let on_tick = beat_to_tick(now_beat);
 
                 for (freq, duration_beat, timbre, velocity) in notes {
-                    if matches!(timbre, Timbre::Default) {
-                        return Err(Error::BadMidi(
-                            "`Timbre::Default` has no General MIDI instrument mapping".to_string(),
-                        ));
+                    let program_u32 = match timbre.to_program() {
+                        None => {
+                            return Err(Error::BadMidi(
+                                "`Timbre::Default` has no General MIDI instrument mapping"
+                                    .to_string(),
+                            ));
+                        }
+                        Some(p) => p,
+                    };
+                    if program_u32 > 127 {
+                        return Err(Error::BadMidi(format!(
+                            "program number {program_u32} out of GM range 0..=127"
+                        )));
                     }
+                    let program = u7::from(program_u32 as u8);
+
+                    let channel = *timbre_channel.entry(*timbre).or_insert_with(|| {
+                        let ch = alloc_channel();
+                        // Insert program change before note on for this timbre.
+                        schedule.push(Sched::new(
+                            on_tick,
+                            ORDER_PROGRAM_CHANGE,
+                            Action::ProgramChange {
+                                channel: ch,
+                                program,
+                            },
+                        ));
+                        ch
+                    });
 
                     // `freq_to_midi` already clamps to 0..=127.
                     let key = freq_to_midi(freq.get_freq());
                     // Narrowing happens here: i32 -> u8 -> u7. The clamp is cheap insurance
                     // if the helper's behaviour ever changes.
-                    let key = u7::from(key as u8);
+                    let key = u7::from(key.clamp(0, 127) as u8);
 
                     // `validate` already guarantees 0..=127.
                     let vel = u7::from((*velocity).clamp(0, 127) as u8);
@@ -132,7 +173,7 @@ pub fn convert_to_mid(midi: &Midi) -> Result<Vec<u8>, Error> {
                     schedule.push(Sched::new(
                         on_tick,
                         ORDER_NOTE_ON,
-                        Action::NoteOn { key, vel },
+                        Action::NoteOn { channel, key, vel },
                     ));
 
                     // A zero-length note can never sound, so it gets no release.
@@ -144,6 +185,7 @@ pub fn convert_to_mid(midi: &Midi) -> Result<Vec<u8>, Error> {
                             off_tick,
                             ORDER_NOTE_OFF,
                             Action::NoteOff {
+                                channel,
                                 key,
                                 vel: u7::from(0),
                             },
@@ -215,14 +257,16 @@ pub fn convert_to_mid(midi: &Midi) -> Result<Vec<u8>, Error> {
             Action::Tempo { us_per_q } => {
                 TrackEventKind::Meta(MetaMessage::Tempo(u24::from(us_per_q)))
             }
-            Action::NoteOn { key, vel } => TrackEventKind::Midi {
-                // Single channel: no instrument switching yet.
-                // Per-timbre `ProgramChange` would go here once `Timbre` maps to GM.
-                channel: u4::from(0),
+            Action::ProgramChange { channel, program } => TrackEventKind::Midi {
+                channel,
+                message: MidiMessage::ProgramChange { program },
+            },
+            Action::NoteOn { channel, key, vel } => TrackEventKind::Midi {
+                channel,
                 message: MidiMessage::NoteOn { key, vel },
             },
-            Action::NoteOff { key, vel } => TrackEventKind::Midi {
-                channel: u4::from(0),
+            Action::NoteOff { channel, key, vel } => TrackEventKind::Midi {
+                channel,
                 message: MidiMessage::NoteOff { key, vel },
             },
         };
