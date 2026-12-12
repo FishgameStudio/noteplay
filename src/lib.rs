@@ -45,26 +45,21 @@
 //! in its compact `QMid` binary format.
 //!
 //! ## Main capabilities
+// NOTE: Do not add modules in optional features, e.g. builtin_sf2.
 //!
-//! - [`core::NotePlayer`] plays notes through the default audio output. It uses
-//!   a sine wave for [`Timbre::Default`](soundfont::Timbre::Default) and a
-//!   loaded `SoundFont` for GM instrument timbres.
-//! - [`core`] contains note parsing, frequency conversion, semitone conversion,
-//!   tempo, and frequency types.
-//! - [`mod@midi`] contains runtime and const/static arrangement types, playback,
-//!   macros, metadata, track merging helpers, and `QMid` serialization.
-//! - [`soundfont`] loads `SoundFont` 2 data and exposes GM Level 1 timbres.
-//! - [`utils`] provides chord parsing and convenient file helpers.
-//! - [`prelude`] exports commonly used types and functions for quick imports.
+//! - The [`mod@core`] module provides implementation of underlying playback behaviors.
+//! - The [`mod@midi`] module provides implementation of types, `QMid` file serialization &
+//!   deserialization, `QMid` playback and playback handles.
+//! - The [`mod@utils`] module provides some helpful utilities to use this project more
+//!   conveniently.
+//! - The [`mod@soundfont`] module provides core loader of `SoundFont 2` files.
+//! - The [`mod@prelude`] module provides quick re-exports for commonly used items.
 //!
 //! ## Quick example
 //!
 //! ```no_run
-// Play a built-in song
-//! use noteplay::builtin_sf2::TIMGM6MB;
-//! use noteplay::core::NotePlayer;
-//! use noteplay::midi::*;
-//! use noteplay::songs::*;
+//! // Play a built-in song
+//! use noteplay::prelude::*;
 //!
 //! fn main() -> Result<(), Box<dyn std::error::Error>> {
 //!     let mut np = NotePlayer::new()?;
@@ -83,7 +78,12 @@
 //! | `midi-convert` | Enables conversion between `QMid` and the standard Midi format. |
 //! | `full` | Enables all features |
 //!
-//! View the [crate documentation](https://docs.rs/noteplay/latest/noteplay).
+//! View the [crate documentation](https://docs.rs/noteplay/latest/noteplay) here.
+//!
+
+const fn _a() {
+    use self as _;
+}
 
 #[doc = include_str!("../README.md")]
 #[cfg(doctest)]
