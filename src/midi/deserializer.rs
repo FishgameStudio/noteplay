@@ -19,7 +19,7 @@ use std::io::{Cursor, Read};
 /// # use noteplay::midi::deserialize;
 /// # fn main() {
 /// let bytes = Vec::new();
-/// assert!(deserialize(bytes).is_err());
+/// assert!(deserialize(&bytes).is_err());
 /// # }
 /// ```
 pub fn deserialize(bin: &Bytes) -> Result<Midi, Error> {
