@@ -86,10 +86,6 @@
 //! View the [crate documentation](https://docs.rs/noteplay/latest/noteplay) here.
 //!
 
-const fn _a() {
-    use self as _;
-}
-
 #[doc = include_str!("../README.md")]
 #[cfg(doctest)]
 pub struct ReadmeDoctests;
