@@ -69,6 +69,8 @@ pub struct PlayHandle {
 impl PlayHandle {
     /// Create a new [`PlayHandle`] object,
     /// and bind to a reference of a [`Midi`] object.
+    /// # Panics
+    /// Panics if the inner mutex is poisoned, or if memory allocation fails.
     /// # Example
     /// ```
     /// # use noteplay::midi::PlayHandle;
@@ -107,7 +109,6 @@ impl PlayHandle {
         };
 
         let inner = Arc::new((Mutex::new(inner), Condvar::new()));
-        // 修复：显式标注 Option 类型
         let callback: Arc<Mutex<Option<ActionCallback>>> = Arc::new(Mutex::new(None));
 
         let worker_inner = Arc::clone(&inner);
@@ -119,6 +120,7 @@ impl PlayHandle {
 
             loop {
                 let (lock, cv) = &*worker_inner;
+                // This function panics if this guard is poisoned.
                 let mut guard = lock.lock().unwrap();
 
                 while guard.state != PlayState::Playing && !guard.exit {
@@ -191,6 +193,8 @@ impl PlayHandle {
     }
 
     /// Assign a callback to receive note actions from background playback.
+    /// # Panics
+    /// Panics if the inner callback mutex is poisoned.
     pub fn set_callback<F>(&mut self, f: F)
     where
         F: Fn(NoteAction) + Send + 'static,
@@ -199,6 +203,8 @@ impl PlayHandle {
     }
 
     /// # Example
+    /// # Panics
+    /// Panics if the inner mutex is poisoned.
     /// ```
     /// # use noteplay::midi::PlayHandle;
     /// # use noteplay::midi::midi;
@@ -213,6 +219,8 @@ impl PlayHandle {
     }
 
     /// Disable loop playback.
+    /// # Panics
+    /// Panics if the inner mutex is poisoned.
     /// # Example
     /// ```
     /// # use noteplay::midi::PlayHandle;
@@ -227,6 +235,8 @@ impl PlayHandle {
         g.play_loop = false;
     }
     /// Get if it is playing.
+    /// # Panics
+    /// Panics if the inner mutex is poisoned.
     /// # Example
     /// ```
     /// # use noteplay::midi::PlayHandle;
@@ -243,6 +253,8 @@ impl PlayHandle {
     }
 
     /// Get if it is paused.
+    /// # Panics
+    /// Panics if the inner mutex is poisoned.
     /// # Example
     /// ```
     /// # use noteplay::midi::PlayHandle;
@@ -261,6 +273,8 @@ impl PlayHandle {
     /// Pause playing.
     /// # Errors
     /// If it is not playing.
+    /// # Panics
+    /// Panics if the inner mutex is poisoned.
     /// # Example
     /// ```
     /// # use noteplay::midi::PlayHandle;
@@ -284,6 +298,8 @@ impl PlayHandle {
     /// Resume from paused state.
     /// # Errors
     /// If it is not paused.
+    /// # Panics
+    /// Panics if the inner mutex is poisoned.
     /// # Example
     /// ```
     /// # use noteplay::midi::PlayHandle;
@@ -306,6 +322,8 @@ impl PlayHandle {
     }
 
     /// Reset position and event pointer, keep state unchanged.
+    /// # Panics
+    /// Panics if the inner mutex is poisoned.
     /// # Example
     /// ```
     /// # use noteplay::midi::PlayHandle;
@@ -326,6 +344,8 @@ impl PlayHandle {
     /// Seek to a specific beat position.
     /// # Errors
     /// If beat index is negative.
+    /// # Panics
+    /// Panics if the inner mutex is poisoned.
     /// # Example
     /// ```
     /// # use noteplay::midi::PlayHandle;
@@ -359,6 +379,8 @@ impl PlayHandle {
     }
 
     /// Stop playback and reset position.
+    /// # Panics
+    /// Panics if the inner mutex is poisoned.
     /// # Example
     /// ```
     /// # use noteplay::midi::PlayHandle;
@@ -377,6 +399,8 @@ impl PlayHandle {
     }
 
     /// Get current position in beats.
+    /// # Panics
+    /// Panics if the inner mutex is poisoned.
     /// # Example
     /// ```
     /// # use noteplay::midi::PlayHandle;
@@ -392,6 +416,8 @@ impl PlayHandle {
     }
 
     /// Start playback from the current position.
+    /// # Panics
+    /// Panics if the inner mutex is poisoned.
     /// # Example
     /// ```no_run
     /// # use noteplay::midi::PlayHandle;
@@ -399,6 +425,7 @@ impl PlayHandle {
     /// # let my_midi = midi!("Foo", 120.0, event!(), event!(), event!(), event!(), event!(), event!());
     /// let mut handle = PlayHandle::new(&my_midi);
     /// handle.play();
+    /// ```
     pub fn play(&mut self) {
         let (lock, cv) = &*self.inner;
         let mut g = lock.lock().unwrap();
@@ -417,6 +444,8 @@ impl PlayHandle {
     // This is for tool detections; the tool would fail without this.
     /// ```text
     /// ```
+    /// # Panics
+    /// Panics if the inner mutex is poisoned.
     pub fn advance(&mut self, dt_sec: f32) -> Vec<NoteAction> {
         let (lock, _) = &*self.inner;
         let mut g = lock.lock().unwrap();
@@ -610,9 +639,10 @@ mod tests {
 
         let deadline = std::time::Instant::now() + std::time::Duration::from_millis(1000);
         while received.lock().unwrap().is_empty() {
-            if std::time::Instant::now() >= deadline {
-                panic!("callback did not receive any NoteAction within timeout");
-            }
+            assert!(
+                std::time::Instant::now() < deadline,
+                "callback did not receive any NoteAction within timeout"
+            );
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
     }

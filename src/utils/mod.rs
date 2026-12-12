@@ -5,6 +5,142 @@ use crate::core::{Frequency, note2semi};
 use crate::midi::types::{Event, Midi, Note};
 use crate::soundfont::Timbre;
 
+// It really takes a lot of lines to implement that
+// I don't wanna split this function anymore...
+#[allow(clippy::too_many_lines)]
+fn parse_chord_suffix(
+    mut suffix: &mut str,
+    tones: &mut Vec<i32>,
+    is_sus: &mut bool,
+) -> Result<(), Error> {
+    #[inline]
+    fn error(msg: &str) -> Result<!, Error> {
+        Err(Error::InvalidChord(msg.into()))
+    }
+    while !suffix.is_empty() {
+        if suffix.starts_with("MAJ7") {
+            tones.push(11);
+            suffix = &mut suffix[4..];
+        } else if suffix.starts_with("MAJ9") {
+            tones.push(11);
+            tones.push(14);
+            suffix = &mut suffix[4..];
+        } else if suffix.starts_with("M7b5") {
+            if *is_sus {
+                error("sus chord cannot have m7b5")?;
+            }
+            *tones = vec![0, 3, 6, 10];
+            suffix = &mut suffix[4..];
+        } else if suffix.starts_with("MADD9") {
+            if *is_sus {
+                error("sus chord cannot be madd9")?;
+            }
+            *tones = vec![0, 3, 7];
+            tones.push(14);
+            suffix = &mut suffix[5..];
+        } else if suffix.starts_with("SUS4") {
+            *tones = vec![0, 5, 7];
+            *is_sus = true;
+            suffix = &mut suffix[4..];
+        } else if suffix.starts_with("SUS2") {
+            *tones = vec![0, 2, 7];
+            *is_sus = true;
+            suffix = &mut suffix[4..];
+        } else if suffix.starts_with("ADD9") {
+            tones.push(14);
+            suffix = &mut suffix[4..];
+        } else if suffix.starts_with("ADD4") {
+            tones.push(5);
+            suffix = &mut suffix[4..];
+        } else if suffix.starts_with("ADD2") {
+            tones.push(2);
+            suffix = &mut suffix[4..];
+        } else if suffix.starts_with("B13") {
+            tones.push(20);
+            suffix = &mut suffix[3..];
+        } else if suffix.starts_with("#11") {
+            tones.push(18);
+            suffix = &mut suffix[3..];
+        } else if suffix.starts_with("B5") {
+            if let Some(p) = tones.iter().position(|&x| x == 7) {
+                tones[p] = 6;
+            }
+            suffix = &mut suffix[2..];
+        } else if suffix.starts_with("#5") {
+            if let Some(p) = tones.iter().position(|&x| x == 7) {
+                tones[p] = 8;
+            }
+            suffix = &mut suffix[2..];
+        } else if suffix.starts_with("B9") {
+            tones.push(13);
+            suffix = &mut suffix[2..];
+        } else if suffix.starts_with("#9") {
+            tones.push(15);
+            suffix = &mut suffix[2..];
+        } else if suffix.starts_with("M7") {
+            if *is_sus {
+                error("sus chord cannot be m7")?;
+            }
+            *tones = vec![0, 3, 7, 10];
+            suffix = &mut suffix[2..];
+        } else if suffix.starts_with("M9") {
+            if *is_sus {
+                error("sus chord cannot be m9")?;
+            }
+            *tones = vec![0, 3, 7, 10, 14];
+            suffix = &mut suffix[2..];
+        } else if suffix.starts_with("MAJ") {
+            if *is_sus {
+                error("sus chord cannot have maj")?;
+            }
+            *tones = vec![0, 4, 7];
+            suffix = &mut suffix[3..];
+        } else if suffix.starts_with("DIM7") {
+            if *is_sus {
+                error("sus chord cannot be dim7")?;
+            }
+            *tones = vec![0, 3, 6, 9];
+            suffix = &mut suffix[4..];
+        } else if suffix.starts_with("DIM") {
+            if *is_sus {
+                error("sus chord cannot be dim")?;
+            }
+            *tones = vec![0, 3, 6];
+            suffix = &mut suffix[3..];
+        } else if suffix.starts_with("AUG") {
+            if *is_sus {
+                error("sus chord cannot be aug")?;
+            }
+            *tones = vec![0, 4, 8];
+            suffix = &mut suffix[3..];
+        } else if suffix.starts_with("13") {
+            tones.push(21);
+            suffix = &mut suffix[2..];
+        } else if suffix.starts_with("11") {
+            tones.push(17);
+            suffix = &mut suffix[2..];
+        } else if suffix.starts_with('7') {
+            tones.push(10);
+            suffix = &mut suffix[1..];
+        } else if suffix.starts_with('6') {
+            tones.push(9);
+            suffix = &mut suffix[1..];
+        } else if suffix.starts_with('9') {
+            tones.push(14);
+            suffix = &mut suffix[1..];
+        } else if suffix.starts_with('M') {
+            if *is_sus {
+                error("sus chord cannot be minor")?;
+            }
+            *tones = vec![0, 3, 7];
+            suffix = &mut suffix[1..];
+        } else {
+            error(&format!("Unknown chord suffix: {suffix}"))?;
+        }
+    }
+    Ok(())
+}
+
 /// Parse chords and generate a corresponding [`Event`] that stores the chord.
 ///
 /// Supported marks: maj / m / dim / aug / sus2 / sus4 / maj7 / m7 / m7b5 / maj9 / m9 / add2 / add4 / add9
@@ -41,10 +177,14 @@ pub fn parse_chord(
     timbre: Timbre,
     velocity: i32,
 ) -> Result<Event, Error> {
-    if chord.is_empty() {
-        return Err(Error::InvalidChord("Chord is empty".into()));
+    #[inline]
+    fn error(msg: &str) -> Result<!, Error> {
+        Err(Error::InvalidChord(msg.into()))
     }
-    let chord = chord.trim().to_ascii_uppercase();
+    if chord.is_empty() {
+        error("Chord is empty")?;
+    }
+    let mut chord = chord.trim().to_ascii_uppercase();
     let mut it = chord.chars().peekable();
 
     // Base
@@ -52,7 +192,7 @@ pub fn parse_chord(
         .next()
         .ok_or_else(|| Error::InvalidChord("Unknown root".into()))?;
     if !matches!(base, 'C' | 'D' | 'E' | 'F' | 'G' | 'A' | 'B') {
-        return Err(Error::InvalidChord(format!("Unknown chord root: {base}")));
+        error(&format!("Unknown chord root: {base}"))?;
     }
 
     let mut acc = "";
@@ -66,134 +206,12 @@ pub fn parse_chord(
 
     let root_note = format!("{base}{acc}{root_octave}");
     let root_semi = note2semi(&root_note);
-    let mut suffix = &chord[offset..];
+    let suffix: &mut str = &mut chord[offset..];
 
     let mut tones = vec![0, 4, 7]; // Default major
     let mut is_sus = false;
 
-    while !suffix.is_empty() {
-        if suffix.starts_with("MAJ7") {
-            tones.push(11);
-            suffix = &suffix[4..];
-        } else if suffix.starts_with("MAJ9") {
-            tones.push(11);
-            tones.push(14);
-            suffix = &suffix[4..];
-        } else if suffix.starts_with("M7b5") {
-            if is_sus {
-                return Err(Error::InvalidChord("sus chord cannot have m7b5".into()));
-            }
-            tones = vec![0, 3, 6, 10];
-            suffix = &suffix[4..];
-        } else if suffix.starts_with("MADD9") {
-            if is_sus {
-                return Err(Error::InvalidChord("sus chord cannot be madd9".into()));
-            }
-            tones = vec![0, 3, 7];
-            tones.push(14);
-            suffix = &suffix[5..];
-        } else if suffix.starts_with("SUS4") {
-            tones = vec![0, 5, 7];
-            is_sus = true;
-            suffix = &suffix[4..];
-        } else if suffix.starts_with("SUS2") {
-            tones = vec![0, 2, 7];
-            is_sus = true;
-            suffix = &suffix[4..];
-        } else if suffix.starts_with("ADD9") {
-            tones.push(14);
-            suffix = &suffix[4..];
-        } else if suffix.starts_with("ADD4") {
-            tones.push(5);
-            suffix = &suffix[4..];
-        } else if suffix.starts_with("ADD2") {
-            tones.push(2);
-            suffix = &suffix[4..];
-        } else if suffix.starts_with("B13") {
-            tones.push(20);
-            suffix = &suffix[3..];
-        } else if suffix.starts_with("#11") {
-            tones.push(18);
-            suffix = &suffix[3..];
-        } else if suffix.starts_with("B5") {
-            if let Some(p) = tones.iter().position(|&x| x == 7) {
-                tones[p] = 6;
-            }
-            suffix = &suffix[2..];
-        } else if suffix.starts_with("#5") {
-            if let Some(p) = tones.iter().position(|&x| x == 7) {
-                tones[p] = 8;
-            }
-            suffix = &suffix[2..];
-        } else if suffix.starts_with("B9") {
-            tones.push(13);
-            suffix = &suffix[2..];
-        } else if suffix.starts_with("#9") {
-            tones.push(15);
-            suffix = &suffix[2..];
-        } else if suffix.starts_with("M7") {
-            if is_sus {
-                return Err(Error::InvalidChord("sus chord cannot be m7".into()));
-            }
-            tones = vec![0, 3, 7, 10];
-            suffix = &suffix[2..];
-        } else if suffix.starts_with("M9") {
-            if is_sus {
-                return Err(Error::InvalidChord("sus chord cannot be m9".into()));
-            }
-            tones = vec![0, 3, 7, 10, 14];
-            suffix = &suffix[2..];
-        } else if suffix.starts_with("MAJ") {
-            if is_sus {
-                return Err(Error::InvalidChord("sus chord cannot have maj".into()));
-            }
-            tones = vec![0, 4, 7];
-            suffix = &suffix[3..];
-        } else if suffix.starts_with("DIM7") {
-            if is_sus {
-                return Err(Error::InvalidChord("sus chord cannot be dim7".into()));
-            }
-            tones = vec![0, 3, 6, 9];
-            suffix = &suffix[4..];
-        } else if suffix.starts_with("DIM") {
-            if is_sus {
-                return Err(Error::InvalidChord("sus chord cannot be dim".into()));
-            }
-            tones = vec![0, 3, 6];
-            suffix = &suffix[3..];
-        } else if suffix.starts_with("AUG") {
-            if is_sus {
-                return Err(Error::InvalidChord("sus chord cannot be aug".into()));
-            }
-            tones = vec![0, 4, 8];
-            suffix = &suffix[3..];
-        } else if suffix.starts_with("13") {
-            tones.push(21);
-            suffix = &suffix[2..];
-        } else if suffix.starts_with("11") {
-            tones.push(17);
-            suffix = &suffix[2..];
-        } else if suffix.starts_with('7') {
-            tones.push(10);
-            suffix = &suffix[1..];
-        } else if suffix.starts_with('6') {
-            tones.push(9);
-            suffix = &suffix[1..];
-        } else if suffix.starts_with('9') {
-            tones.push(14);
-            suffix = &suffix[1..];
-        } else if suffix.starts_with('M') {
-            if is_sus {
-                return Err(Error::InvalidChord("sus chord cannot be minor".into()));
-            }
-            tones = vec![0, 3, 7];
-            suffix = &suffix[1..];
-        } else {
-            return Err(Error::InvalidChord(format!(
-                "Unknown chord suffix: {suffix}"
-            )));
-        }
-    }
+    parse_chord_suffix(suffix, &mut tones, &mut is_sus)?;
 
     let mut out: Vec<Note> = Vec::new();
     for off in tones {
@@ -206,25 +224,34 @@ pub fn parse_chord(
 }
 
 /// Play .qmid files.
-pub fn play_qmid_file<P>(path: P, sf2_bytes: Vec<u8>) -> Result<(), Error>
+/// # Errors
+/// - If the path is bad
+/// - If failed to load from the input bytes
+/// - If couldn't deserialize the target file
+/// - If couldn't create a [`NotePlayer`](crate::core::NotePlayer) object
+/// - If failed to play the midi with [`MidiPlayer::play`](crate::midi::player::MidiPlayer::play)
+pub fn play_qmid_file<P>(path: P, sf2_bytes: &[u8]) -> Result<(), Error>
 where
     P: AsRef<std::path::Path>,
 {
     let bytes: Vec<u8> = std::fs::read(path)?;
-    let sf = crate::soundfont::loader::load_soundfont_from_bytes(&sf2_bytes)?;
-    let midi = crate::midi::deserializer::deserialize(bytes)?;
+    let sf = crate::soundfont::loader::load_soundfont_from_bytes(sf2_bytes)?;
+    let midi = crate::midi::deserializer::deserialize(&bytes)?;
     let mut np = crate::core::note_player::NotePlayer::new()?;
     np.set_sf(sf)?;
     crate::midi::player::MidiPlayer::play(&midi, &mut np)?;
     Ok(())
 }
 /// Get metadata from .qmid files.
+/// # Errors
+/// - If failed to read the path
+/// - If failed to deserialize the target file
 pub fn get_metadata<P>(path: P) -> Result<crate::midi::MidiMeta, Error>
 where
     P: AsRef<std::path::Path>,
 {
     let bytes: Vec<u8> = std::fs::read(path)?;
-    let midi = crate::midi::deserializer::deserialize(bytes)?;
+    let midi = crate::midi::deserializer::deserialize(&bytes)?;
     Ok(midi.meta)
 }
 
@@ -246,14 +273,6 @@ pub fn merge_two_midi(a: &Midi, b: &Midi) -> Result<Midi, Error> {
     fn error(msg: &str) -> Result<!, Error> {
         Err(Error::MergeMidi(msg.into()))
     }
-
-    if a.tempo != b.tempo {
-        error("tempos are different")?;
-    }
-    if a.meta != b.meta {
-        error("metadata are different")?;
-    }
-
     /// Convert delta event list -> (`absolute_beat`, `notes`)
     fn to_absolute(events: &[Event]) -> Vec<(f32, Vec<Note>)> {
         let mut out = Vec::new();
@@ -265,6 +284,13 @@ pub fn merge_two_midi(a: &Midi, b: &Midi) -> Result<Midi, Error> {
             }
         }
         out
+    }
+
+    if a.tempo != b.tempo {
+        error("tempos are different")?;
+    }
+    if a.meta != b.meta {
+        error("metadata are different")?;
     }
 
     let abs_a = to_absolute(&a.events);

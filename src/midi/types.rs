@@ -169,6 +169,8 @@ impl Event {
     }
     /// Returns a [`NormalEvent`] (aka the [`Event::Normal`] enumeration) if it is,
     /// or returns an [`Err`] value if not.
+    /// # Errors
+    /// If it is not a [`Event::Normal`] enumeration.
     ///
     /// # Example
     /// ```
@@ -557,7 +559,8 @@ impl<'a> EventRaw<'a> {
 
     /// Returns a [`NormalEventRaw`] (aka the [`EventRaw::Normal`] enumeration) if it is,
     /// or returns an [`Err`] value if not.
-    ///
+    /// # Errors
+    /// If it is not a [`EventRaw::Normal`] enumeration.
     /// # Example
     /// ```
     /// # use noteplay::midi::EventRaw;

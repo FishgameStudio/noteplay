@@ -31,6 +31,7 @@
     rustdoc::invalid_html_tags,
     clippy::all,
     clippy::nursery,
+    clippy::pedantic,
     rustdoc::missing_crate_level_docs,
     explicit_outlives_requirements,
     clippy::dbg_macro,
@@ -41,7 +42,17 @@
     clippy::must_use_candidate,
     clippy::missing_const_for_fn
 )]
-#![allow(clippy::redundant_pub_crate)]
+#![allow(
+    // this lint always reports falsely
+    clippy::redundant_pub_crate,
+    // number casts
+    // I think these are annoying!
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    // This lint generates a strange suggestion
+    clippy::assert_is_empty,
+)]
 
 //! # Noteplay: musical notes, arrangements, and playback for Rust
 //!

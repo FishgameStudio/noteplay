@@ -24,7 +24,7 @@ pub(crate) fn make_synth(
 
     if let Some(prog) = timbre.to_program() {
         // Update the timbre
-        synth.process_midi_message(CHANNEL, 0xC0, prog as i32, 0);
+        synth.process_midi_message(CHANNEL, 0xC0, prog.cast_signed(), 0);
     }
 
     Ok((synth, settings))

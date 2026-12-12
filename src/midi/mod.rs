@@ -64,7 +64,7 @@ mod tests {
     #[test]
     fn empty_midi_round_trips() {
         let expected = Midi::new();
-        let actual = deserialize(serialize(&Midi::new())).unwrap();
+        let actual = deserialize(&serialize(&Midi::new())).unwrap();
 
         assert_midi_eq(&expected, &actual);
     }
@@ -144,7 +144,7 @@ mod tests {
 
         assert_eq!(bin, expected_bin);
 
-        let actual = deserialize(bin).unwrap();
+        let actual = deserialize(&bin).unwrap();
         assert_midi_eq(
             &Midi {
                 tempo: Tempo::new_unchecked(123.5),
@@ -177,37 +177,37 @@ mod tests {
 
     #[test]
     fn deserializer_rejects_invalid_or_truncated_data() {
-        assert!(deserialize(vec![0; 13]).is_err());
+        assert!(deserialize(&vec![0; 13]).is_err());
 
-        let mut invalid_magic = Vec::new();
+        let invalid_magic = &mut Vec::new();
         invalid_magic.extend_from_slice(b"Nope");
         invalid_magic.extend_from_slice(&VERSION.to_le_bytes());
         invalid_magic.extend_from_slice(&120.0_f32.to_le_bytes());
         invalid_magic.extend_from_slice(&0_u32.to_le_bytes());
         assert!(deserialize(invalid_magic).is_err());
 
-        let mut invalid_version = Vec::new();
+        let invalid_version = &mut Vec::new();
         invalid_version.extend_from_slice(MAGIC);
         invalid_version.extend_from_slice(&(VERSION + 1).to_le_bytes());
         invalid_version.extend_from_slice(&120.0_f32.to_le_bytes());
         invalid_version.extend_from_slice(&0_u32.to_le_bytes());
         assert!(deserialize(invalid_version).is_err());
 
-        let mut negative_tempo = Vec::new();
+        let negative_tempo = &mut Vec::new();
         negative_tempo.extend_from_slice(MAGIC);
         negative_tempo.extend_from_slice(&VERSION.to_le_bytes());
         negative_tempo.extend_from_slice(&(-1.0_f32).to_le_bytes());
         negative_tempo.extend_from_slice(&0_u32.to_le_bytes());
         assert!(deserialize(negative_tempo).is_err());
 
-        let mut truncated_event = Vec::new();
+        let truncated_event = &mut Vec::new();
         truncated_event.extend_from_slice(MAGIC);
         truncated_event.extend_from_slice(&VERSION.to_le_bytes());
         truncated_event.extend_from_slice(&120.0_f32.to_le_bytes());
         truncated_event.extend_from_slice(&1_u32.to_le_bytes());
         assert!(deserialize(truncated_event).is_err());
 
-        let mut truncated_note = Vec::new();
+        let truncated_note = &mut Vec::new();
         truncated_note.extend_from_slice(MAGIC);
         truncated_note.extend_from_slice(&VERSION.to_le_bytes());
         truncated_note.extend_from_slice(&120.0_f32.to_le_bytes());

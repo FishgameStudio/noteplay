@@ -21,7 +21,7 @@ fn midi_serialize_deserialize_roundtrip() {
 
     // Act
     let bin = serialize(&midi);
-    let restored = deserialize(bin).unwrap();
+    let restored = deserialize(&bin).unwrap();
 
     // Assert
     assert_midi_eq(&midi, &restored);

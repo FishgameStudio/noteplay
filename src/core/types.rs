@@ -64,6 +64,9 @@ impl Frequency {
     }
     /// Set the frequency.
     ///
+    /// # Errors
+    /// If the frequency is not finite or is negative.
+    ///
     /// # Example
     /// ```
     /// # use noteplay::core::Frequency;
@@ -80,6 +83,9 @@ impl Frequency {
         }
     }
     /// Set the frequency **without validation**.
+    ///
+    /// # Panics
+    /// If the frequency is not finite or is negative.
     ///
     /// # Example
     /// ```
@@ -154,8 +160,9 @@ impl Tempo {
     }
     /// Set the tempo.
     ///
-    /// # Error
+    /// # Errors
     /// If the tempo is invalid.
+    ///
     ///
     /// # Example
     /// ```

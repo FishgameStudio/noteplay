@@ -22,22 +22,23 @@ use std::io::{Cursor, Read};
 /// assert!(deserialize(bytes).is_err());
 /// # }
 /// ```
-pub fn deserialize(bin: Bytes) -> Result<Midi, Error> {
+pub fn deserialize(bin: &Bytes) -> Result<Midi, Error> {
     #[inline]
     fn error(msg: &str) -> Result<!, Error> {
         Err(Error::InvalidData(msg.to_string()))
+    }
+    #[inline]
+    const fn remaining(r: &Cursor<&Bytes>) -> usize {
+        // Calculates that how many remaining bytes
+        // are there after the cursor.
+        r.get_ref().len().saturating_sub(r.position() as usize)
     }
 
     if bin.len() < HEADER_LEN {
         error("Binary too short")?;
     }
 
-    let mut r = Cursor::new(&bin);
-    const fn remaining(r: &Cursor<&Bytes>) -> usize {
-        // Calculates that how many remaining bytes
-        // are there after the cursor.
-        r.get_ref().len().saturating_sub(r.position() as usize)
-    }
+    let mut r = Cursor::new(bin);
     // Magic number
     let mut magic = [0u8; 4];
     r.read_exact(&mut magic)?;

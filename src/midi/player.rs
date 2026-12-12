@@ -109,6 +109,9 @@ impl MidiPlayer {
     /// Notes are played for 95% of their specified duration to add a short articulation gap
     /// without shifting event start times.
     ///
+    /// # Errors
+    /// If the [`Midi`] is invalid or the [`NotePlayer`] didn't be initialized soundfont.
+    ///
     /// # Panics
     /// If the Midi is invalid.
     ///

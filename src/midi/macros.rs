@@ -187,8 +187,7 @@ macro_rules! midi {
 macro_rules! event_const {
     () => {{ $crate::midi::EventRaw::new() }};
     ($delta:expr,[$(($name:literal, $dur:expr)),*$(,)?]) => {{
-        const __CHECK: &[&str] = &[ $( $name ),* ];
-        let _ = __CHECK; // dismiss unused warn
+        const _: &[&str] = &[ $( $name ),* ];
         const __NOTES: &[$crate::midi::RawNote] = &[$(
             $crate::midi::RawNote($crate::core::note2semi($name), $dur, $crate::soundfont::Timbre::BrightAcousticPiano, 100)
         ),*];
@@ -199,8 +198,7 @@ macro_rules! event_const {
         }
     }};
     ($delta:expr,[$(($name:literal, $dur:expr, $timbre:ident)),*$(,)?]) => {{
-        const __CHECK: &[&str] = &[ $( $name ),* ];
-        let _ = __CHECK; // dismiss unused warn
+        const _: &[&str] = &[ $( $name ),* ];
         const __NOTES: &[$crate::midi::RawNote] = &[$(
             $crate::midi::RawNote($crate::core::note2semi($name), $dur, $crate::soundfont::Timbre::$timbre, 100)
         ),*];

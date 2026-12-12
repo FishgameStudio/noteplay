@@ -30,7 +30,7 @@ const MAX_US_PER_QUARTER: u32 = 0x00FF_FFFF;
 /// Note: Rust float-to-int casts saturate, so NaN and negative inputs collapse
 /// to 0 instead of wrapping. Inputs are already validated as finite and >= 0.
 fn beat_to_tick(beat: f32) -> u32 {
-    (beat * TPQ as f32).round() as u32
+    (beat * f32::from(TPQ)).round() as u32
 }
 
 /// Converts BPM to the MIDI tempo value: microseconds per quarter note.
@@ -93,6 +93,11 @@ impl Sched {
 /// let mid_bytes = convert_to_mid(&my_midi).unwrap();
 /// ```
 pub fn convert_to_mid(midi: &Midi) -> Result<Vec<u8>, Error> {
+    #[inline]
+    fn error(msg: &str) -> Result<!, Error> {
+        Err(Error::BadMidi(msg.into()))
+    }
+
     midi.validate(None)?;
 
     // Stage 1: metadata as owned byte strings.
@@ -139,19 +144,13 @@ pub fn convert_to_mid(midi: &Midi) -> Result<Vec<u8>, Error> {
                 let on_tick = beat_to_tick(now_beat);
 
                 for (freq, duration_beat, timbre, velocity) in notes {
-                    let program_u32 = match timbre.to_program() {
-                        None => {
-                            return Err(Error::BadMidi(
-                                "`Timbre::Default` has no General MIDI instrument mapping"
-                                    .to_string(),
-                            ));
-                        }
-                        Some(p) => p,
+                    let Some(program_u32) = timbre.to_program() else {
+                        error("`Timbre::Default` has no General MIDI instrument mapping")?;
                     };
                     if program_u32 > 127 {
-                        return Err(Error::BadMidi(format!(
+                        error(&format!(
                             "program number {program_u32} out of GM range 0..=127"
-                        )));
+                        ))?;
                     }
                     let program = u7::from(program_u32 as u8);
 
@@ -255,9 +254,9 @@ pub fn convert_to_mid(midi: &Midi) -> Result<Vec<u8>, Error> {
         last_tick = item.tick;
 
         if delta > MAX_DELTA {
-            return Err(Error::BadMidi(format!(
+            error(&format!(
                 "delta of {delta} ticks exceeds the 28-bit MIDI limit"
-            )));
+            ))?;
         }
         let delta = u28::from(delta);
 
