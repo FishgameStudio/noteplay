@@ -32,7 +32,7 @@ fn remaining_playback_beats(events: &[Event]) -> f32 {
 }
 
 /// `QMid` player
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 pub struct MidiPlayer;
 
 impl MidiPlayer {

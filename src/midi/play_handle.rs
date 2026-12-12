@@ -19,7 +19,7 @@ pub enum PlayState {
 }
 
 /// An action sent from [`PlayHandle`] to the synthesizer.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy)]
 pub enum NoteAction {
     /// Start a note.
     NoteOn(Note),

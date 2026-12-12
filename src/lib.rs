@@ -6,6 +6,11 @@
     non_upper_case_globals,
     unsafe_op_in_unsafe_fn,
     unused_must_use,
+    trivial_casts,
+    trivial_numeric_casts,
+    missing_copy_implementations,
+    unused_import_braces,
+    unused_qualifications,
     clippy::correctness
 )]
 #![warn(
@@ -167,7 +172,7 @@ pub enum Error {
     UnknownTimbreNum(i32),
     /// `FixedString` parse error
     #[error("FixedString parse error: {0}")]
-    FixedStringParseError(#[from] crate::midi::fixed_string::FixedStringParseError),
+    FixedStringParseError(#[from] midi::FixedStringParseError),
     /// Failed to merge two midis.
     #[error("Failed to merge two midis: {0}")]
     MergeMidi(String),

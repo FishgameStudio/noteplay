@@ -320,7 +320,7 @@ mod tests {
             copyright: None,
         };
         let m = Midi {
-            tempo: crate::core::types::Tempo::new_unchecked(120.0),
+            tempo: Tempo::new_unchecked(120.0),
             meta,
             events: Vec::new(),
         };
@@ -341,7 +341,7 @@ mod tests {
             copyright: Some(copyright),
         };
         let m = Midi {
-            tempo: crate::core::types::Tempo::new_unchecked(60.0),
+            tempo: Tempo::new_unchecked(60.0),
             meta,
             events: Vec::new(),
         };
@@ -358,7 +358,7 @@ mod tests {
             delta_beat: 0.0,
         };
         let m = Midi {
-            tempo: crate::core::types::Tempo::new_unchecked(120.0),
+            tempo: Tempo::new_unchecked(120.0),
             meta: MidiMeta {
                 song_name: None,
                 author: None,
@@ -373,10 +373,10 @@ mod tests {
     #[test]
     fn test_tempo_change_emits_tempo_meta_event() {
         let evt = Event::TempoChange {
-            tempo: crate::core::types::Tempo::new_unchecked(180.0),
+            tempo: Tempo::new_unchecked(180.0),
         };
         let m = Midi {
-            tempo: crate::core::types::Tempo::new_unchecked(120.0),
+            tempo: Tempo::new_unchecked(120.0),
             meta: MidiMeta {
                 song_name: None,
                 author: None,
@@ -397,7 +397,7 @@ mod tests {
             delta_beat: 0.0,
         };
         let m = Midi {
-            tempo: crate::core::types::Tempo::new_unchecked(120.0),
+            tempo: Tempo::new_unchecked(120.0),
             meta: MidiMeta {
                 song_name: None,
                 author: None,
@@ -418,7 +418,7 @@ mod tests {
             delta_beat: 0.0,
         };
         let m = Midi {
-            tempo: crate::core::types::Tempo::new_unchecked(120.0),
+            tempo: Tempo::new_unchecked(120.0),
             meta: MidiMeta {
                 song_name: None,
                 author: None,
