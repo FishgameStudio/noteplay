@@ -57,6 +57,11 @@ macro_rules! event {
 }
 /// Update the tempo of a song with the [`tempo_change`] macro.
 ///
+/// # Safety
+///
+/// Depends on the caller, the tempo must be valid to
+/// [`Tempo::new_unchecked`](crate::core::Tempo::new_unchecked).
+///
 /// # Example
 /// ```
 /// # use noteplay::midi::{tempo_change, midi};
@@ -73,12 +78,18 @@ macro_rules! tempo_change {
     ($tempo:expr) => {{
         const _: f32 = $tempo;
         $crate::midi::Event::TempoChange {
-            tempo: $crate::core::Tempo::new_unchecked($tempo),
+            // SAFETY: depends on the caller, $tempo must be valid.
+            tempo: unsafe { $crate::core::Tempo::new_unchecked($tempo) },
         }
     }};
 }
 
 /// Update the tempo of a song with the [`tempo_change_const`] macro.
+///
+/// # Safety
+///
+/// Depends on the caller, the tempo must be valid to
+/// [`Tempo::new_unchecked`](crate::core::Tempo::new_unchecked).
 ///
 /// # Example
 /// ```
@@ -93,10 +104,11 @@ macro_rules! tempo_change {
 /// ```
 #[macro_export]
 macro_rules! tempo_change_const {
-    ($tempo:expr) => {{
+    ($tempo:literal) => {{
         const _: f32 = $tempo;
         $crate::midi::EventRaw::TempoChange {
-            tempo: $crate::core::Tempo::new_unchecked($tempo),
+            // SAFETY: depends on the caller, $tempo must be valid.
+            tempo: unsafe { $crate::core::Tempo::new_unchecked($tempo) },
         }
     }};
 }
@@ -104,6 +116,12 @@ macro_rules! tempo_change_const {
 /// Create a new [`Midi`](crate::midi::Midi) object with the [`midi`] macro.
 ///
 /// You *cannot* call this macro inside a const block.
+///
+/// # Safety
+///
+/// Safety depends on the caller. The tempo must be valid to
+/// [`Frequency::new_unchecked`](crate::core::Frequency::new_unchecked).
+///
 /// # Example
 /// ```
 /// # use noteplay::midi::{midi, event};
@@ -134,13 +152,14 @@ macro_rules! tempo_change_const {
 macro_rules! midi {
     () => {{ $crate::midi::Midi::new() }};
     ($tempo:expr) => {{
-        $crate::midi::Midi::with_tempo($crate::core::Tempo::new_unchecked($tempo))
+        $crate::midi::Midi::with_tempo(unsafe { $crate::core::Tempo::new_unchecked($tempo) })
     }};
     ($song_name:literal, $tempo:expr,$($event:expr),*$(,)?) => {{
         const _: &str = $song_name;
 
         $crate::midi::Midi {
-            tempo: $crate::core::Tempo::new_unchecked($tempo),
+            // SAFETY: $tempo must be valid, depends on the caller.
+            tempo: unsafe { $crate::core::Tempo::new_unchecked($tempo) },
             events: vec![$(
                 $event
             ),*],
@@ -154,9 +173,11 @@ macro_rules! midi {
         const _: &str = $song_name;
         const _: &str = $copyright;
         const _: &str = $author;
+        let tempo_val = $tempo;
 
         $crate::midi::Midi {
-            tempo: $crate::core::Tempo::new_unchecked($tempo),
+            // SAFETY: $tempo must be valid, depends on the caller.
+            tempo: unsafe { $crate::core::Tempo::new_unchecked(tempo_val) },
             events: vec![$(
                 $event
             ),*],
@@ -187,8 +208,7 @@ macro_rules! midi {
 macro_rules! event_const {
     () => {{ $crate::midi::EventRaw::new() }};
     ($delta:expr,[$(($name:literal, $dur:expr)),*$(,)?]) => {{
-        const __CHECK: &[&str] = &[ $( $name ),* ];
-        let _ = __CHECK; // dismiss unused warn
+        const _: &[&str] = &[ $( $name ),* ];
         const __NOTES: &[$crate::midi::RawNote] = &[$(
             $crate::midi::RawNote($crate::core::note2semi($name), $dur, $crate::soundfont::Timbre::BrightAcousticPiano, 100)
         ),*];
@@ -199,8 +219,7 @@ macro_rules! event_const {
         }
     }};
     ($delta:expr,[$(($name:literal, $dur:expr, $timbre:ident)),*$(,)?]) => {{
-        const __CHECK: &[&str] = &[ $( $name ),* ];
-        let _ = __CHECK; // dismiss unused warn
+        const _: &[&str] = &[ $( $name ),* ];
         const __NOTES: &[$crate::midi::RawNote] = &[$(
             $crate::midi::RawNote($crate::core::note2semi($name), $dur, $crate::soundfont::Timbre::$timbre, 100)
         ),*];

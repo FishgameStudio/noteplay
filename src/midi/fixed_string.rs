@@ -145,6 +145,9 @@ impl<const N: usize> FixedString<N> {
     /// Creates a native endian fixed string from its
     /// representation as a byte array in little endian.
     ///
+    /// # Errors
+    /// If the length of the buffer wasn't `N` times 4.
+    ///
     /// # Example
     /// ```
     /// # use noteplay::midi::FixedString;
@@ -153,9 +156,10 @@ impl<const N: usize> FixedString<N> {
     /// ```
     pub fn from_le_bytes(buf: &[u8]) -> Result<Self, FixedStringParseError> {
         if buf.len() != N * 4 {
-            return Err(FixedStringParseError::ArrayLenMismatch(
-                "FixedString buffer length must be N*4".into(),
-            ));
+            return Err(FixedStringParseError::ArrayLenMismatch(format!(
+                "FixedString buffer length must be N*4 ({})",
+                N * 4
+            )));
         }
         let mut chars = ['\0'; N];
         for (i, chunk) in buf.as_chunks::<4>().0.iter().enumerate() {
@@ -204,52 +208,55 @@ impl<const N: usize> FixedString<N> {
     pub const fn from_str_const(s: &str) -> Self {
         let mut buf = ['\0'; N];
         let bytes = s.as_bytes();
-        let mut i = 0; // char index into buf
+        let mut idx = 0; // char index into buf
         let mut p = 0; // byte index into bytes
 
-        while i < N && p < bytes.len() {
-            let b = bytes[p];
-            if b & 0x80 == 0 {
+        while idx < N && p < bytes.len() {
+            let byte = bytes[p];
+            if byte & 0x80 == 0 {
                 // 1-byte ASCII
-                buf[i] = char::from_u32(b as u32).unwrap();
-                i += 1;
+                // byte is an element of 0x00..=0x7F
+                // SAFETY: byte is in 0x00..=0x7F,
+                // which is always a valid Unicode scalar value.
+                buf[idx] = unsafe { char::from_u32_unchecked(byte as u32) };
+                idx += 1;
                 p += 1;
-            } else if b & 0xE0 == 0xC0 {
+            } else if byte & 0xE0 == 0xC0 {
                 // 2-byte
                 if p + 1 >= bytes.len() {
                     break;
                 }
-                let c = ((b & 0x1F) as u32) << 6 | (bytes[p + 1] & 0x3F) as u32;
+                let c = ((byte & 0x1F) as u32) << 6 | (bytes[p + 1] & 0x3F) as u32;
                 if let Some(ch) = char::from_u32(c) {
-                    buf[i] = ch;
-                    i += 1;
+                    buf[idx] = ch;
+                    idx += 1;
                 }
                 p += 2;
-            } else if b & 0xF0 == 0xE0 {
+            } else if byte & 0xF0 == 0xE0 {
                 // 3-byte
                 if p + 2 >= bytes.len() {
                     break;
                 }
-                let c = ((b & 0x0F) as u32) << 12
+                let c = ((byte & 0x0F) as u32) << 12
                     | ((bytes[p + 1] & 0x3F) as u32) << 6
                     | (bytes[p + 2] & 0x3F) as u32;
                 if let Some(ch) = char::from_u32(c) {
-                    buf[i] = ch;
-                    i += 1;
+                    buf[idx] = ch;
+                    idx += 1;
                 }
                 p += 3;
-            } else if b & 0xF8 == 0xF0 {
+            } else if byte & 0xF8 == 0xF0 {
                 // 4-byte
                 if p + 3 >= bytes.len() {
                     break;
                 }
-                let c = ((b & 0x07) as u32) << 18
+                let c = ((byte & 0x07) as u32) << 18
                     | ((bytes[p + 1] & 0x3F) as u32) << 12
                     | ((bytes[p + 2] & 0x3F) as u32) << 6
                     | (bytes[p + 3] & 0x3F) as u32;
                 if let Some(ch) = char::from_u32(c) {
-                    buf[i] = ch;
-                    i += 1;
+                    buf[idx] = ch;
+                    idx += 1;
                 }
                 p += 4;
             } else {

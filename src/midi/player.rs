@@ -32,7 +32,7 @@ fn remaining_playback_beats(events: &[Event]) -> f32 {
 }
 
 /// `QMid` player
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 pub struct MidiPlayer;
 
 impl MidiPlayer {
@@ -53,7 +53,7 @@ impl MidiPlayer {
     /// # use noteplay::midi::{Midi, MidiPlayer};
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// let mut player = NotePlayer::new()?;
-    /// let song = Midi::with_tempo(Tempo::new_unchecked(120.0));
+    /// let song = Midi::with_tempo(Tempo::new(120.0)?);
     /// MidiPlayer::play(&song, &mut player)?;
     /// # Ok(())
     /// # }
@@ -109,6 +109,9 @@ impl MidiPlayer {
     /// Notes are played for 95% of their specified duration to add a short articulation gap
     /// without shifting event start times.
     ///
+    /// # Errors
+    /// If the [`Midi`] is invalid or the [`NotePlayer`] didn't be initialized soundfont.
+    ///
     /// # Panics
     /// If the Midi is invalid.
     ///
@@ -118,9 +121,9 @@ impl MidiPlayer {
     /// # use noteplay::midi::{Midi, MidiPlayer};
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// let mut player = NotePlayer::new()?;
-    /// let song = Midi::with_tempo(Tempo::new_unchecked(120.0));
+    /// let song = Midi::with_tempo(Tempo::new(120.0)?);
     /// MidiPlayer::loop_play(&song, &mut player)?;
-    /// Ok(())
+    /// # Ok(())
     /// # }
     /// ```
     pub fn loop_play(midi: &Midi, np: &mut NotePlayer) -> Result<!, Error> {
@@ -131,6 +134,8 @@ impl MidiPlayer {
 }
 
 #[cfg(test)]
+// SAFETY: these are unit tests and UBs may cause test failure.
+#[allow(clippy::undocumented_unsafe_blocks)]
 mod tests {
     use super::{articulated_duration_beats, remaining_playback_beats};
     use crate::{core::Frequency, midi::types::Event, soundfont::Timbre};
@@ -145,11 +150,21 @@ mod tests {
     fn playback_wait_includes_notes_that_outlast_later_events() {
         let events = [
             Event::Normal {
-                notes: vec![(Frequency::new_unchecked(440.0), 4.0, Timbre::Default, 90)],
+                notes: vec![(
+                    unsafe { Frequency::new_unchecked(440.0) },
+                    4.0,
+                    Timbre::Default,
+                    90,
+                )],
                 delta_beat: 0.0,
             },
             Event::Normal {
-                notes: vec![(Frequency::new_unchecked(880.0), 0.5, Timbre::Default, 90)],
+                notes: vec![(
+                    unsafe { Frequency::new_unchecked(880.0) },
+                    0.5,
+                    Timbre::Default,
+                    90,
+                )],
                 delta_beat: 1.0,
             },
         ];

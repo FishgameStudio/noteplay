@@ -30,7 +30,7 @@ const MAX_US_PER_QUARTER: u32 = 0x00FF_FFFF;
 /// Note: Rust float-to-int casts saturate, so NaN and negative inputs collapse
 /// to 0 instead of wrapping. Inputs are already validated as finite and >= 0.
 fn beat_to_tick(beat: f32) -> u32 {
-    (beat * TPQ as f32).round() as u32
+    (beat * f32::from(TPQ)).round() as u32
 }
 
 /// Converts BPM to the MIDI tempo value: microseconds per quarter note.
@@ -49,7 +49,7 @@ fn us_per_quarter(bpm: f32) -> Result<u32, Error> {
 ///
 /// Everything is normalised here: MIDI key as `u7`, velocity as `u7`,
 /// tempo already converted to microseconds per quarter note.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Action {
     Tempo { us_per_q: u32 },
     ProgramChange { channel: u4, program: u7 },
@@ -84,7 +84,20 @@ impl Sched {
 /// - If a note uses [`Timbre::Default`], which has no mapping to General MIDI.
 /// - If timbre's program number exceeds GM range 0..=127.
 /// - If a value cannot be represented by the MIDI format (tempo or delta overflow).
+///
+/// # Example
+/// ```should_panic
+/// # use noteplay::midi::Midi;
+/// # use noteplay::midi_convert::convert_to_mid;
+/// # let my_midi = Midi::new();
+/// let mid_bytes = convert_to_mid(&my_midi).unwrap();
+/// ```
 pub fn convert_to_mid(midi: &Midi) -> Result<Vec<u8>, Error> {
+    #[inline]
+    fn error(msg: &str) -> Result<!, Error> {
+        Err(Error::BadMidi(msg.into()))
+    }
+
     midi.validate(None)?;
 
     // Stage 1: metadata as owned byte strings.
@@ -131,19 +144,13 @@ pub fn convert_to_mid(midi: &Midi) -> Result<Vec<u8>, Error> {
                 let on_tick = beat_to_tick(now_beat);
 
                 for (freq, duration_beat, timbre, velocity) in notes {
-                    let program_u32 = match timbre.to_program() {
-                        None => {
-                            return Err(Error::BadMidi(
-                                "`Timbre::Default` has no General MIDI instrument mapping"
-                                    .to_string(),
-                            ));
-                        }
-                        Some(p) => p,
+                    let Some(program_u32) = timbre.to_program() else {
+                        error("`Timbre::Default` has no General MIDI instrument mapping")?;
                     };
                     if program_u32 > 127 {
-                        return Err(Error::BadMidi(format!(
+                        error(&format!(
                             "program number {program_u32} out of GM range 0..=127"
-                        )));
+                        ))?;
                     }
                     let program = u7::from(program_u32 as u8);
 
@@ -247,9 +254,9 @@ pub fn convert_to_mid(midi: &Midi) -> Result<Vec<u8>, Error> {
         last_tick = item.tick;
 
         if delta > MAX_DELTA {
-            return Err(Error::BadMidi(format!(
+            error(&format!(
                 "delta of {delta} ticks exceeds the 28-bit MIDI limit"
-            )));
+            ))?;
         }
         let delta = u28::from(delta);
 
@@ -300,6 +307,8 @@ pub fn convert_to_mid(midi: &Midi) -> Result<Vec<u8>, Error> {
 }
 
 #[cfg(test)]
+// SAFETY: these are unit tests and UBs may cause test failure.
+#[allow(clippy::undocumented_unsafe_blocks)]
 mod tests {
     use super::*;
     use crate::prelude::*;
@@ -312,7 +321,7 @@ mod tests {
             copyright: None,
         };
         let m = Midi {
-            tempo: crate::core::types::Tempo::new_unchecked(120.0),
+            tempo: unsafe { Tempo::new_unchecked(120.0) },
             meta,
             events: Vec::new(),
         };
@@ -333,7 +342,7 @@ mod tests {
             copyright: Some(copyright),
         };
         let m = Midi {
-            tempo: crate::core::types::Tempo::new_unchecked(60.0),
+            tempo: unsafe { Tempo::new_unchecked(60.0) },
             meta,
             events: Vec::new(),
         };
@@ -343,14 +352,14 @@ mod tests {
 
     #[test]
     fn test_single_note_creates_note_on_off() {
-        let freq = Frequency::new_unchecked(440.0);
+        let freq = unsafe { Frequency::new_unchecked(440.0) };
         let note = (freq, 1.0, Timbre::Accordion, 100);
         let evt = Event::Normal {
             notes: vec![note],
             delta_beat: 0.0,
         };
         let m = Midi {
-            tempo: crate::core::types::Tempo::new_unchecked(120.0),
+            tempo: unsafe { Tempo::new_unchecked(120.0) },
             meta: MidiMeta {
                 song_name: None,
                 author: None,
@@ -365,10 +374,10 @@ mod tests {
     #[test]
     fn test_tempo_change_emits_tempo_meta_event() {
         let evt = Event::TempoChange {
-            tempo: crate::core::types::Tempo::new_unchecked(180.0),
+            tempo: unsafe { Tempo::new_unchecked(180.0) },
         };
         let m = Midi {
-            tempo: crate::core::types::Tempo::new_unchecked(120.0),
+            tempo: unsafe { Tempo::new_unchecked(120.0) },
             meta: MidiMeta {
                 song_name: None,
                 author: None,
@@ -382,14 +391,14 @@ mod tests {
 
     #[test]
     fn test_timbre_default_returns_error() {
-        let freq = Frequency::new_unchecked(440.0);
+        let freq = unsafe { Frequency::new_unchecked(440.0) };
         let note = (freq, 1.0, Timbre::Default, 100);
         let evt = Event::Normal {
             notes: vec![note],
             delta_beat: 0.0,
         };
         let m = Midi {
-            tempo: crate::core::types::Tempo::new_unchecked(120.0),
+            tempo: unsafe { Tempo::new_unchecked(120.0) },
             meta: MidiMeta {
                 song_name: None,
                 author: None,
@@ -403,14 +412,14 @@ mod tests {
 
     #[test]
     fn test_zero_length_note_omits_note_off() {
-        let freq = Frequency::new_unchecked(440.0);
+        let freq = unsafe { Frequency::new_unchecked(440.0) };
         let note = (freq, 0.0, Timbre::Accordion, 100);
         let evt = Event::Normal {
             notes: vec![note],
             delta_beat: 0.0,
         };
         let m = Midi {
-            tempo: crate::core::types::Tempo::new_unchecked(120.0),
+            tempo: unsafe { Tempo::new_unchecked(120.0) },
             meta: MidiMeta {
                 song_name: None,
                 author: None,

@@ -45,12 +45,6 @@ Install `noteplay` crate by cargo:
 cargo add noteplay --features full
 ```
 
-Or add this to your `Cargo.toml`:
-
-```toml
-noteplay = { features = ["full"] }
-```
-
 ## 💡 Code Examples
 
 ```rust , no_run
@@ -63,11 +57,11 @@ use noteplay::songs::*;
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut np = NotePlayer::new()?;
     np.set_soundfont_from_bytes(TIMGM6MB)?;
-    MidiPlayer::play(&SILENT_NIGHT.to_runtime(), &mut np);
+    MidiPlayer::play(&SILENT_NIGHT.to_runtime()?, &mut np);
     Ok(())
 }
 ```
-_The `songs` and `sf2` features are required for the complete built-in song._
+_The `songs` and `sf2` features are required for the complete built-in song playback._
 
 Click [here](https://docs.rs/noteplay/latest/noteplay) to view the full documentation.
 

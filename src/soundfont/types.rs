@@ -214,7 +214,7 @@ impl SynthHandle {
                 pending_notes: VecDeque::new(),
                 generation: 0,
             })),
-            sample_rate: NonZero::new(settings.sample_rate as u32).unwrap(),
+            sample_rate: NonZero::new(settings.sample_rate.cast_unsigned()).unwrap(),
         }
     }
 
@@ -320,7 +320,7 @@ impl SynthSource {
                         .any(|note| note.channel == *channel && note.midi_note == event.midi_note)
                 })
                 .unwrap_or(CHANNEL);
-            synth.process_midi_message(channel, 0xC0, event.program as i32, 0);
+            synth.process_midi_message(channel, 0xC0, event.program.cast_signed(), 0);
             synth.note_on(channel, event.midi_note, event.velocity);
             if event.duration_samples == 0 {
                 synth.note_off(channel, event.midi_note);

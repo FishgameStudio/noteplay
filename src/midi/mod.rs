@@ -3,6 +3,7 @@
 pub(crate) mod deserializer;
 pub(crate) mod fixed_string;
 pub(crate) mod macros;
+pub(crate) mod play_handle;
 pub(crate) mod player;
 pub(crate) mod serializer;
 pub(crate) mod types;
@@ -10,6 +11,7 @@ pub(crate) mod types;
 pub use deserializer::deserialize;
 pub use fixed_string::{FixedString, FixedStringParseError};
 pub use macros::{event, event_const, midi, midi_const, repeat, tempo_change, tempo_change_const};
+pub use play_handle::{NoteAction, PlayHandle, PlayState};
 pub use player::MidiPlayer;
 pub use serializer::serialize;
 pub use types::{
@@ -18,6 +20,8 @@ pub use types::{
 };
 
 #[cfg(test)]
+// SAFETY: these are unit tests and UBs may cause test failure.
+#[allow(clippy::undocumented_unsafe_blocks)]
 mod tests {
     use crate::core::types::{Frequency, Tempo};
     use crate::soundfont::Timbre;
@@ -62,7 +66,7 @@ mod tests {
     #[test]
     fn empty_midi_round_trips() {
         let expected = Midi::new();
-        let actual = deserialize(serialize(&Midi::new())).unwrap();
+        let actual = deserialize(&serialize(&Midi::new())).unwrap();
 
         assert_midi_eq(&expected, &actual);
     }
@@ -70,7 +74,7 @@ mod tests {
     #[test]
     fn midi_with_mixed_events_round_trips_and_has_expected_binary_layout() {
         let midi = Midi {
-            tempo: Tempo::new_unchecked(123.5),
+            tempo: unsafe { Tempo::new_unchecked(123.5) },
             meta: MidiMeta {
                 song_name: None,
                 copyright: None,
@@ -83,13 +87,28 @@ mod tests {
                 },
                 Event::Normal {
                     notes: vec![
-                        (Frequency::new_unchecked(440.0), 0.25, Timbre::Default, 90),
-                        (Frequency::new_unchecked(261.625), 1.5, Timbre::Default, 90),
+                        (
+                            unsafe { Frequency::new_unchecked(440.0) },
+                            0.25,
+                            Timbre::Default,
+                            90,
+                        ),
+                        (
+                            unsafe { Frequency::new_unchecked(261.625) },
+                            1.5,
+                            Timbre::Default,
+                            90,
+                        ),
                     ],
                     delta_beat: 0.5,
                 },
                 Event::Normal {
-                    notes: vec![(Frequency::new_unchecked(880.0), 0.125, Timbre::Default, 90)],
+                    notes: vec![(
+                        unsafe { Frequency::new_unchecked(880.0) },
+                        0.125,
+                        Timbre::Default,
+                        90,
+                    )],
                     delta_beat: 2.0,
                 },
             ],
@@ -142,10 +161,10 @@ mod tests {
 
         assert_eq!(bin, expected_bin);
 
-        let actual = deserialize(bin).unwrap();
+        let actual = deserialize(&bin).unwrap();
         assert_midi_eq(
             &Midi {
-                tempo: Tempo::new_unchecked(123.5),
+                tempo: unsafe { Tempo::new_unchecked(123.5) },
                 meta: MidiMeta {
                     song_name: None,
                     copyright: None,
@@ -158,13 +177,28 @@ mod tests {
                     },
                     Event::Normal {
                         notes: vec![
-                            (Frequency::new_unchecked(440.0), 0.25, Timbre::Default, 90),
-                            (Frequency::new_unchecked(261.625), 1.5, Timbre::Default, 90),
+                            (
+                                unsafe { Frequency::new_unchecked(440.0) },
+                                0.25,
+                                Timbre::Default,
+                                90,
+                            ),
+                            (
+                                unsafe { Frequency::new_unchecked(261.625) },
+                                1.5,
+                                Timbre::Default,
+                                90,
+                            ),
                         ],
                         delta_beat: 0.5,
                     },
                     Event::Normal {
-                        notes: vec![(Frequency::new_unchecked(880.0), 0.125, Timbre::Default, 90)],
+                        notes: vec![(
+                            unsafe { Frequency::new_unchecked(880.0) },
+                            0.125,
+                            Timbre::Default,
+                            90,
+                        )],
                         delta_beat: 2.0,
                     },
                 ],
@@ -175,37 +209,37 @@ mod tests {
 
     #[test]
     fn deserializer_rejects_invalid_or_truncated_data() {
-        assert!(deserialize(vec![0; 13]).is_err());
+        assert!(deserialize(&vec![0; 13]).is_err());
 
-        let mut invalid_magic = Vec::new();
+        let invalid_magic = &mut Vec::new();
         invalid_magic.extend_from_slice(b"Nope");
         invalid_magic.extend_from_slice(&VERSION.to_le_bytes());
         invalid_magic.extend_from_slice(&120.0_f32.to_le_bytes());
         invalid_magic.extend_from_slice(&0_u32.to_le_bytes());
         assert!(deserialize(invalid_magic).is_err());
 
-        let mut invalid_version = Vec::new();
+        let invalid_version = &mut Vec::new();
         invalid_version.extend_from_slice(MAGIC);
         invalid_version.extend_from_slice(&(VERSION + 1).to_le_bytes());
         invalid_version.extend_from_slice(&120.0_f32.to_le_bytes());
         invalid_version.extend_from_slice(&0_u32.to_le_bytes());
         assert!(deserialize(invalid_version).is_err());
 
-        let mut negative_tempo = Vec::new();
+        let negative_tempo = &mut Vec::new();
         negative_tempo.extend_from_slice(MAGIC);
         negative_tempo.extend_from_slice(&VERSION.to_le_bytes());
         negative_tempo.extend_from_slice(&(-1.0_f32).to_le_bytes());
         negative_tempo.extend_from_slice(&0_u32.to_le_bytes());
         assert!(deserialize(negative_tempo).is_err());
 
-        let mut truncated_event = Vec::new();
+        let truncated_event = &mut Vec::new();
         truncated_event.extend_from_slice(MAGIC);
         truncated_event.extend_from_slice(&VERSION.to_le_bytes());
         truncated_event.extend_from_slice(&120.0_f32.to_le_bytes());
         truncated_event.extend_from_slice(&1_u32.to_le_bytes());
         assert!(deserialize(truncated_event).is_err());
 
-        let mut truncated_note = Vec::new();
+        let truncated_note = &mut Vec::new();
         truncated_note.extend_from_slice(MAGIC);
         truncated_note.extend_from_slice(&VERSION.to_le_bytes());
         truncated_note.extend_from_slice(&120.0_f32.to_le_bytes());

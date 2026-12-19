@@ -6,6 +6,7 @@ use crate::Error;
 
 /// A structure that stores a legal [`f32`] number of a frequency.
 #[derive(Debug, PartialEq, Clone, Copy)]
+#[non_exhaustive]
 pub struct Frequency {
     freq: f32,
 }
@@ -29,24 +30,21 @@ impl Frequency {
             Err(Error::InvalidFloat(freq))
         }
     }
+
     /// Create a new [`Frequency`] object **without validation**.
     ///
-    /// ## ⚠️ Caution
-    /// You must call this function when you really ensure that `freq` is
-    /// **finite and greater than 0**.
-    ///
-    /// # Panics
-    /// If the freq is invalid.
+    /// # Safety
+    /// The safety depends on the caller. `freq` must be finite and non-negative.
+    /// Passing an invalid value may produce unspecified behavior in downstream audio logic.
     ///
     /// # Example
     /// ```
     /// # use noteplay::core::Frequency;
-    /// let frequency = Frequency::new_unchecked(440.0);
+    /// let frequency = unsafe { Frequency::new_unchecked(440.0) };
     /// assert_eq!(frequency.get_freq(), 440.0);
     /// ```
     #[must_use]
-    pub const fn new_unchecked(freq: f32) -> Self {
-        assert!(freq.is_finite() && freq >= 0.0);
+    pub const unsafe fn new_unchecked(freq: f32) -> Self {
         Self { freq }
     }
 
@@ -55,19 +53,23 @@ impl Frequency {
     /// # Example
     /// ```
     /// # use noteplay::core::Frequency;
-    /// let frequency = Frequency::new_unchecked(440.0);
+    /// let frequency = unsafe { Frequency::new_unchecked(440.0) };
     /// assert_eq!(frequency.get_freq(), 440.0);
     /// ```
     #[must_use]
     pub const fn get_freq(&self) -> f32 {
         self.freq
     }
+
     /// Set the frequency.
+    ///
+    /// # Errors
+    /// If the frequency is not finite or is negative.
     ///
     /// # Example
     /// ```
     /// # use noteplay::core::Frequency;
-    /// let mut frequency = Frequency::new_unchecked(440.0);
+    /// let mut frequency = unsafe { Frequency::new_unchecked(440.0) };
     /// frequency.set_freq(880.0).unwrap();
     /// assert_eq!(frequency.get_freq(), 880.0);
     /// ```
@@ -79,23 +81,28 @@ impl Frequency {
             Err(Error::InvalidFloat(freq))
         }
     }
+
     /// Set the frequency **without validation**.
+    ///
+    /// # Safety
+    /// The safety depends on the caller. `freq` must be finite and non-negative.
+    /// Passing an invalid value may produce unspecified behavior in downstream audio logic.
     ///
     /// # Example
     /// ```
     /// # use noteplay::core::Frequency;
-    /// let mut frequency = Frequency::new_unchecked(440.0);
-    /// frequency.set_freq_unchecked(880.0);
+    /// let mut frequency = unsafe { Frequency::new_unchecked(440.0) };
+    /// unsafe { frequency.set_freq_unchecked(880.0) };
     /// assert_eq!(frequency.get_freq(), 880.0);
     /// ```
-    pub const fn set_freq_unchecked(&mut self, freq: f32) {
-        assert!(freq.is_finite() && freq >= 0.0);
+    pub const unsafe fn set_freq_unchecked(&mut self, freq: f32) {
         self.freq = freq;
     }
 }
 
-/// BPM, beats per seconds.
+/// BPM, beats per minute.
 #[derive(Debug, PartialEq, Clone, Copy)]
+#[non_exhaustive]
 pub struct Tempo {
     tempo: f32,
 }
@@ -119,24 +126,21 @@ impl Tempo {
             Err(Error::InvalidFloat(tempo))
         }
     }
+
     /// Create a new [`Tempo`] object **without validation**.
     ///
-    /// ## ⚠️ Caution
-    /// You must call this function when you really ensure that `tempo` is
-    /// **finite and greater than 0**.
-    ///
-    /// # Panics
-    /// If the tempo is invalid.
+    /// # Safety
+    /// The safety depends on the caller. `tempo` must be finite and non-negative.
+    /// Passing an invalid value may produce unspecified behavior in timing calculations.
     ///
     /// # Example
     /// ```
     /// # use noteplay::core::Tempo;
-    /// let tempo = Tempo::new_unchecked(120.0);
+    /// let tempo = unsafe { Tempo::new_unchecked(120.0) };
     /// assert_eq!(tempo.get_tempo(), 120.0);
     /// ```
     #[must_use]
-    pub const fn new_unchecked(tempo: f32) -> Self {
-        assert!(tempo.is_finite() && tempo >= 0.0);
+    pub const unsafe fn new_unchecked(tempo: f32) -> Self {
         Self { tempo }
     }
 
@@ -145,22 +149,23 @@ impl Tempo {
     /// # Example
     /// ```
     /// # use noteplay::core::Tempo;
-    /// let tempo = Tempo::new_unchecked(120.0);
+    /// let tempo = unsafe { Tempo::new_unchecked(120.0) };
     /// assert_eq!(tempo.get_tempo(), 120.0);
     /// ```
     #[must_use]
     pub const fn get_tempo(&self) -> f32 {
         self.tempo
     }
+
     /// Set the tempo.
     ///
-    /// # Error
+    /// # Errors
     /// If the tempo is invalid.
     ///
     /// # Example
     /// ```
     /// # use noteplay::core::Tempo;
-    /// let mut tempo = Tempo::new_unchecked(120.0);
+    /// let mut tempo = unsafe { Tempo::new_unchecked(120.0) };
     /// tempo.set_tempo(90.0).unwrap();
     /// assert_eq!(tempo.get_tempo(), 90.0);
     /// ```
@@ -172,29 +177,31 @@ impl Tempo {
             Err(Error::InvalidFloat(tempo))
         }
     }
+
     /// Set the tempo **without validation**.
     ///
-    /// # Panics
-    /// If the tempo is invalid.
+    /// # Safety
+    /// The safety depends on the caller. `tempo` must be finite and non-negative.
+    /// Passing an invalid value may produce unspecified behavior in timing calculations.
     ///
     /// # Example
     /// ```
     /// # use noteplay::core::Tempo;
-    /// let mut tempo = Tempo::new_unchecked(120.0);
-    /// tempo.set_tempo_unchecked(90.0);
+    /// let mut tempo = unsafe { Tempo::new_unchecked(120.0) };
+    /// unsafe { tempo.set_tempo_unchecked(90.0) };
     /// assert_eq!(tempo.get_tempo(), 90.0);
     /// ```
-    pub const fn set_tempo_unchecked(&mut self, tempo: f32) {
-        assert!(tempo.is_finite() && tempo >= 0.0);
+    pub const unsafe fn set_tempo_unchecked(&mut self, tempo: f32) {
         self.tempo = tempo;
     }
+
     /// Get the SPB (seconds per beat).
     ///
     /// # Example
     /// ```
     /// # use noteplay::core::Tempo;
     /// # use std::time::Duration;
-    /// let tempo = Tempo::new_unchecked(60.0);
+    /// let tempo = unsafe { Tempo::new_unchecked(60.0) };
     /// let spb = tempo.get_spb();
     /// assert_eq!(spb, Duration::from_secs_f32(1.0));
     /// ```

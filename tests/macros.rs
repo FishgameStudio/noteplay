@@ -4,9 +4,9 @@ use noteplay::{event, event_const, midi, midi_const};
 
 #[test]
 fn event_macro_creates_expected_runtime_event() {
-    let ev = event!(1.5, [("C4", 0.5), ("E4", 0.5)]).get_normal_unchecked();
-    let ev_with_timbre = event!(0.5, [("G4", 0.5, Cello)]).get_normal_unchecked();
-    let ev_with_velocity = event!(0.25, [("B4", 0.5, Cello, 64)]).get_normal_unchecked();
+    let ev = unsafe { event!(1.5, [("C4", 0.5), ("E4", 0.5)]).get_normal_unchecked() };
+    let ev_with_timbre = unsafe { event!(0.5, [("G4", 0.5, Cello)]).get_normal_unchecked() };
+    let ev_with_velocity = unsafe { event!(0.25, [("B4", 0.5, Cello, 64)]).get_normal_unchecked() };
 
     assert_eq!(ev.delta_beat, 1.5);
     assert_eq!(ev.notes.len(), 2);
@@ -43,14 +43,14 @@ fn midi_macro_sets_tempo_and_default_metadata() {
 
 #[test]
 fn const_macros_build_equivalent_runtime_data() {
-    let raw_event = event_const!(1.0, [("C4", 0.5), ("G4", 0.5)]).get_normal_unchecked();
-    let raw_timbred_event = event_const!(0.5, [("E4", 0.5, Cello)]).get_normal_unchecked();
+    let raw_event = unsafe { event_const!(1.0, [("C4", 0.5), ("G4", 0.5)]).get_normal_unchecked() };
+    let raw_timbred_event =
+        unsafe { event_const!(0.5, [("E4", 0.5, Cello)]).get_normal_unchecked() };
     let runtime_event = raw_event.to_runtime();
 
     assert_eq!(runtime_event.delta_beat, 1.0);
     assert_eq!(runtime_event.notes.len(), 2);
     assert_eq!(runtime_event.notes[0].2, Timbre::BrightAcousticPiano);
-
     let runtime_timbred_event = raw_timbred_event.to_runtime();
     assert_eq!(runtime_timbred_event.notes[0].2, Timbre::Cello);
 
@@ -67,7 +67,7 @@ fn const_macros_build_equivalent_runtime_data() {
     );
     assert_eq!(raw_song.meta.author.unwrap().trim_end_null(), "Nicola Grey");
 
-    let converted = raw_song.to_runtime();
+    let converted = raw_song.to_runtime().unwrap();
     assert_eq!(converted.tempo.get_tempo(), 90.0);
     assert_eq!(converted.events.len(), 2);
 }

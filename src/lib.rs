@@ -1,18 +1,22 @@
 #![deny(
     missing_docs,
+    missing_abi,
     non_snake_case,
     non_ascii_idents,
     non_camel_case_types,
     non_upper_case_globals,
     unsafe_op_in_unsafe_fn,
     unused_must_use,
-    clippy::correctness
+    trivial_casts,
+    trivial_numeric_casts,
+    missing_copy_implementations,
+    missing_debug_implementations,
+    missing_unsafe_on_extern,
+    unused_import_braces,
+    unused_qualifications,
+    clippy::undocumented_unsafe_blocks
 )]
 #![warn(
-    clippy::suspicious,
-    clippy::style,
-    clippy::complexity,
-    clippy::perf,
     clippy::float_cmp,
     clippy::if_not_else,
     clippy::needless_borrow,
@@ -26,6 +30,7 @@
     rustdoc::invalid_html_tags,
     clippy::all,
     clippy::nursery,
+    clippy::pedantic,
     rustdoc::missing_crate_level_docs,
     explicit_outlives_requirements,
     clippy::dbg_macro,
@@ -34,9 +39,25 @@
     clippy::semicolon_if_nothing_returned,
     clippy::doc_markdown,
     clippy::must_use_candidate,
-    clippy::missing_const_for_fn
+    clippy::missing_const_for_fn,
+    clippy::cargo,
+    clippy::exit,
+    clippy::mem_forget,
+    clippy::missing_panics_doc,
+    clippy::missing_safety_doc
 )]
-#![allow(clippy::redundant_pub_crate)]
+#![allow(
+    // this lint always reports falsely
+    clippy::redundant_pub_crate,
+    // number casts
+    // I think these are annoying!
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::multiple_crate_versions,
+    // This lint generates a strange suggestion
+    clippy::assert_is_empty,
+)]
 
 //! # Noteplay: musical notes, arrangements, and playback for Rust
 //!
@@ -45,31 +66,26 @@
 //! in its compact `QMid` binary format.
 //!
 //! ## Main capabilities
+// NOTE: Do not add modules in optional features, e.g. builtin_sf2.
 //!
-//! - [`core::NotePlayer`] plays notes through the default audio output. It uses
-//!   a sine wave for [`Timbre::Default`](soundfont::Timbre::Default) and a
-//!   loaded `SoundFont` for GM instrument timbres.
-//! - [`core`] contains note parsing, frequency conversion, semitone conversion,
-//!   tempo, and frequency types.
-//! - [`mod@midi`] contains runtime and const/static arrangement types, playback,
-//!   macros, metadata, track merging helpers, and `QMid` serialization.
-//! - [`soundfont`] loads `SoundFont` 2 data and exposes GM Level 1 timbres.
-//! - [`utils`] provides chord parsing and convenient file helpers.
-//! - [`prelude`] exports commonly used types and functions for quick imports.
+//! - The [`mod@core`] module provides implementation of underlying playback behaviors.
+//! - The [`mod@midi`] module provides implementation of types, `QMid` file serialization &
+//!   deserialization, `QMid` playback and playback handles.
+//! - The [`mod@utils`] module provides some helpful utilities to use this project more
+//!   conveniently.
+//! - The [`mod@soundfont`] module provides core loader of `SoundFont 2` files.
+//! - The [`mod@prelude`] module provides quick re-exports for commonly used items.
 //!
 //! ## Quick example
 //!
 //! ```no_run
-// Play a built-in song
-//! use noteplay::builtin_sf2::TIMGM6MB;
-//! use noteplay::core::NotePlayer;
-//! use noteplay::midi::*;
-//! use noteplay::songs::*;
+//! // Play a built-in song
+//! use noteplay::prelude::*;
 //!
 //! fn main() -> Result<(), Box<dyn std::error::Error>> {
 //!     let mut np = NotePlayer::new()?;
 //!     np.set_soundfont_from_bytes(TIMGM6MB)?;
-//!     MidiPlayer::play(&SILENT_NIGHT.to_runtime(), &mut np);
+//!     MidiPlayer::play(&SILENT_NIGHT.to_runtime()?, &mut np);
 //!     Ok(())
 //! }
 //! ```
@@ -83,7 +99,8 @@
 //! | `midi-convert` | Enables conversion between `QMid` and the standard Midi format. |
 //! | `full` | Enables all features |
 //!
-//! View the [crate documentation](https://docs.rs/noteplay/latest/noteplay).
+//! View the [crate documentation](https://docs.rs/noteplay/latest/noteplay) here.
+//!
 
 #[doc = include_str!("../README.md")]
 #[cfg(doctest)]
@@ -167,7 +184,7 @@ pub enum Error {
     UnknownTimbreNum(i32),
     /// `FixedString` parse error
     #[error("FixedString parse error: {0}")]
-    FixedStringParseError(#[from] crate::midi::fixed_string::FixedStringParseError),
+    FixedStringParseError(#[from] midi::FixedStringParseError),
     /// Failed to merge two midis.
     #[error("Failed to merge two midis: {0}")]
     MergeMidi(String),
@@ -181,6 +198,12 @@ pub enum Error {
     /// Bad midi.
     #[error("Bad midi: {0}")]
     BadMidi(String), // the `String` is the reason.
+    /// Stop a playback when it is not playing.
+    #[error("Stop a playback when it is not playing")]
+    InopportuneStop,
+    /// Out of range.
+    #[error("Out of range")]
+    OutOfRange,
 }
 
 #[cfg(test)]

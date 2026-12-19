@@ -42,7 +42,7 @@ fn noteplayer_panics_playing_non_default_timbre_without_setting_soundfonts() {
     let mut np = NotePlayer::new().unwrap();
     np.set_timbre(Timbre::Cello);
     np.play_freq(
-        Frequency::new_unchecked(440.0),
+        unsafe { Frequency::new_unchecked(440.0) },
         Duration::from_secs_f32(1.0),
         100,
     );
