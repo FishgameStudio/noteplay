@@ -40,7 +40,11 @@
     clippy::doc_markdown,
     clippy::must_use_candidate,
     clippy::missing_const_for_fn,
-    clippy::cargo
+    clippy::cargo,
+    clippy::exit,
+    clippy::mem_forget,
+    clippy::missing_panics_doc,
+    clippy::missing_safety_doc
 )]
 #![allow(
     // this lint always reports falsely
