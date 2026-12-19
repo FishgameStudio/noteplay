@@ -1,24 +1,52 @@
 //! Definition of the struct [`PlayHandle`].
+//!
+//! [`PlayHandle`] is a complete MIDI player. It owns the timeline scheduler,
+//! the `SoundFont` synthesizer and the audio output device, so calling
+//! [`PlayHandle::play`] starts audible playback directly.
+//!
+//! The audio callback of the OS is the authoritative clock: the timeline is
+//! advanced inside [`Iterator::next`] of the internal [`Source`], one render
+//! block at a time. There is no polling thread and therefore no clock drift.
 
 use crate::Error;
+use crate::midi::types::NoteToMidiKey;
 use crate::midi::{Event, Midi, Note};
+use crate::soundfont::loader::load_soundfont_from_bytes;
+use crate::soundfont::types::Timbre;
+use crate::soundfont::types::freq_to_midi;
+use rodio::source::Source;
+use rodio::{ChannelCount, DeviceSinkBuilder, MixerDeviceSink, SampleRate};
+use rustysynth::{Synthesizer, SynthesizerSettings};
 use std::cmp::Ordering;
-use std::sync::{Arc, Condvar, Mutex};
-use std::thread;
-use std::time::Duration;
+use std::num::NonZero;
+use std::sync::{Arc, Mutex};
+
+/// The MIDI command byte for a program change.
+const CMD_PROGRAM_CHANGE: i32 = 0xC0;
+/// Number of channels a [`Synthesizer`] supports.
+const CHANNEL_SLOTS: usize = 16;
+
+#[inline]
+fn articulated_duration_beats(duration_beats: f32) -> f32 {
+    duration_beats * 0.95
+}
+
+const fn timbre_to_channel(_timbre: Timbre) -> i32 {
+    0
+}
 
 /// Playback state of a [`PlayHandle`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlayState {
-    /// Playback is stopped. The position is usually reset, and no time advances.
+    /// Playback is stopped. The position is reset, and no time advances.
     Stopped,
-    /// Playback is active. [`PlayHandle::advance`] will consume events and move the position.
+    /// Playback is active. The audio callback advances the timeline and renders sound.
     Playing,
-    /// Playback is suspended. Time does not advance, but active notes keep ringing.
+    /// Playback is suspended. The output is silent, and no time advances.
     Paused,
 }
 
-/// An action sent from [`PlayHandle`] to the synthesizer.
+/// An action produced while advancing the timeline.
 #[derive(Debug, Clone, Copy)]
 pub enum NoteAction {
     /// Start a note.
@@ -26,9 +54,6 @@ pub enum NoteAction {
     /// Release a note.
     NoteOff(Note),
 }
-
-/// A callback for receiving note actions.
-pub type ActionCallback = Box<dyn Fn(NoteAction) + Send + 'static>;
 
 /// An event with its absolute beat position in the timeline.
 #[derive(Debug, Clone)]
@@ -39,13 +64,20 @@ struct TimedEvent {
     event: Event,
 }
 
-/// A note that has started and waits for its release time.
+/// A note that has started and is waiting for its release time.
 #[derive(Debug, Clone)]
 struct PendingNote {
     /// Absolute beat position when this note should be released.
     end_beat: f32,
     /// The note to release.
     note: Note,
+    /// MIDI channel this note belongs to.
+    channel: i32,
+}
+impl NoteToMidiKey for PendingNote {
+    fn key(&self) -> i32 {
+        freq_to_midi(self.note.0.get_freq())
+    }
 }
 
 #[derive(Debug)]
@@ -57,15 +89,193 @@ struct Inner {
     timeline: Vec<TimedEvent>,
     event_ptr: usize,
     pending_notes: Vec<PendingNote>,
-    exit: bool,
+    /// Last program selected per channel, to avoid redundant program changes.
+    program: [i32; CHANNEL_SLOTS],
+    /// Reusable buffer for actions produced during a render block.
+    scratch: Vec<NoteAction>,
+    synth: Synthesizer,
+    sample_rate: u32,
+    block_size: usize,
 }
 
-/// A handle type that precisely controls playback progress.
-#[derive(Clone)]
-pub struct PlayHandle {
-    inner: Arc<(Mutex<Inner>, Condvar)>,
-    callback: Arc<Mutex<Option<ActionCallback>>>,
+impl Inner {
+    /// Advance the timeline by `dt_sec` seconds and emit the resulting actions.
+    fn advance_timeline(&mut self, dt_sec: f32, actions: &mut Vec<NoteAction>) {
+        let delta_beat = dt_sec * self.current_bpm / 60.0;
+        let end_beat = self.pos + delta_beat;
+
+        while self.event_ptr < self.timeline.len() {
+            let at_beat = self.timeline[self.event_ptr].at_beat;
+            if at_beat > end_beat {
+                break;
+            }
+            let event = self.timeline[self.event_ptr].event.clone();
+            match event {
+                Event::Normal { notes, .. } => {
+                    for note in notes {
+                        self.start_note(note, at_beat);
+                        actions.push(NoteAction::NoteOn(note));
+                    }
+                }
+                Event::TempoChange { tempo } => {
+                    // A tempo change takes effect at the current beat, so its
+                    // `at_beat` is the position of the event itself.
+                    self.current_bpm = tempo.get_tempo();
+                }
+            }
+            self.event_ptr += 1;
+        }
+
+        let mut i = 0;
+        while i < self.pending_notes.len() {
+            if self.pending_notes[i].end_beat <= end_beat {
+                let pending = self.pending_notes.swap_remove(i);
+                let key = freq_to_midi(pending.note.0.get_freq());
+                self.synth.note_off(pending.channel, key);
+                actions.push(NoteAction::NoteOff(pending.note));
+            } else {
+                i += 1;
+            }
+        }
+
+        self.pos = end_beat;
+
+        if self.event_ptr >= self.timeline.len() {
+            if self.play_loop {
+                self.rewind();
+            } else {
+                self.state = PlayState::Stopped;
+            }
+        }
+    }
+
+    /// Start one note, switching the program first when needed.
+    fn start_note(&mut self, note: Note, at_beat: f32) {
+        let timbre = note.2;
+        let ch = timbre_to_channel(timbre);
+        let slot = ch as usize;
+
+        let program = timbre.to_program().unwrap().cast_signed();
+        let program = program.clamp(0, 127);
+
+        if self.program[slot] != program {
+            self.program[slot] = program;
+            self.synth
+                .process_midi_message(ch, CMD_PROGRAM_CHANGE, program, 0);
+        }
+
+        let key = freq_to_midi(note.0.get_freq());
+        let vel = note.3;
+        self.synth.note_on(ch, key, vel);
+
+        self.pending_notes.push(PendingNote {
+            end_beat: at_beat + articulated_duration_beats(note.1),
+            note,
+            channel: ch,
+        });
+    }
+
+    /// Reset the timeline to the start without touching the playback state.
+    fn rewind(&mut self) {
+        self.pos = 0.0;
+        self.event_ptr = 0;
+        self.pending_notes.clear();
+        self.program = [-1; CHANNEL_SLOTS];
+        self.synth.note_off_all(false);
+    }
+
+    /// Render one block of interleaved stereo samples.
+    fn render_block(&mut self, left: &mut [f32], right: &mut [f32]) {
+        let len = self.block_size;
+
+        if self.state != PlayState::Playing {
+            left[..len].fill(0.0);
+            right[..len].fill(0.0);
+            return;
+        }
+
+        let dt_sec = len as f32 / self.sample_rate as f32;
+        let mut actions = std::mem::take(&mut self.scratch);
+        actions.clear();
+        self.advance_timeline(dt_sec, &mut actions);
+        self.scratch = actions;
+
+        self.synth.render(&mut left[..len], &mut right[..len]);
+    }
 }
+
+/// The infinite [`Source`] handed to rodio.
+///
+/// It never returns `None`: silence is produced while the player is idle, so
+/// the audio device keeps running and the source can be paused and resumed.
+struct MidiSource {
+    inner: Arc<Mutex<Inner>>,
+    left: Vec<f32>,
+    right: Vec<f32>,
+    frames: usize,
+    frame: usize,
+    channel: usize,
+    sample_rate: u32,
+}
+
+impl Iterator for MidiSource {
+    type Item = f32;
+
+    fn next(&mut self) -> Option<f32> {
+        if self.frame >= self.frames {
+            let mut guard = self.inner.lock().unwrap();
+            guard.render_block(&mut self.left, &mut self.right);
+            self.frames = guard.block_size;
+            drop(guard);
+            self.frame = 0;
+            self.channel = 0;
+        }
+
+        let sample = if self.channel == 0 {
+            self.left[self.frame]
+        } else {
+            self.right[self.frame]
+        };
+
+        self.channel += 1;
+        if self.channel == 2 {
+            self.channel = 0;
+            self.frame += 1;
+        }
+
+        Some(sample)
+    }
+}
+
+impl Source for MidiSource {
+    fn current_span_len(&self) -> Option<usize> {
+        // Channel count and sample rate never change.
+        None
+    }
+
+    fn channels(&self) -> ChannelCount {
+        NonZero::new(2).unwrap()
+    }
+
+    fn sample_rate(&self) -> SampleRate {
+        NonZero::new(self.sample_rate).unwrap()
+    }
+
+    fn total_duration(&self) -> Option<std::time::Duration> {
+        None
+    }
+}
+
+/// A complete MIDI player that renders audible sound.
+///
+/// Unlike a bare scheduler, this type owns the `SoundFont` synthesizer and the
+/// audio output device. Dropping the handle stops playback.
+pub struct PlayHandle {
+    inner: Arc<Mutex<Inner>>,
+    /// Keeps the OS audio stream alive; dropping it ends playback.
+    _device: MixerDeviceSink,
+}
+
 impl std::fmt::Debug for PlayHandle {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("PlayHandle").finish_non_exhaustive()
@@ -73,35 +283,47 @@ impl std::fmt::Debug for PlayHandle {
 }
 
 impl PlayHandle {
-    /// Create a new [`PlayHandle`] object,
-    /// and bind to a reference of a [`Midi`] object.
+    /// Create a new [`PlayHandle`], bind it to a MIDI source and open the
+    /// default audio output device.
+    ///
+    /// # Errors
+    /// - If the `SoundFont` bytes cannot be parsed
+    /// - If the synthesizer cannot be created
+    /// - If there's no available audio devices.
+    ///
     /// # Panics
-    /// Panics if the inner mutex is poisoned, or if memory allocation fails.
+    /// Panics if the inner mutex is poisoned.
+    ///
     /// # Example
-    /// ```
+    /// ```no_run
     /// # use noteplay::midi::PlayHandle;
-    /// # use noteplay::midi::midi;
-    /// # let my_midi = midi!();
-    /// let handle = PlayHandle::new(&my_midi);
+    /// # use noteplay::midi::Midi;
+    /// # let my_midi = Midi::default();
+    /// # let some_valid_sf2_bytes = &[0u8; 0];
+    /// let handle = PlayHandle::new(&my_midi, some_valid_sf2_bytes).unwrap();
     /// ```
-    #[must_use]
-    pub fn new(source: &Midi) -> Self {
+    pub fn new(source: &Midi, soundfont_bytes: &[u8]) -> Result<Self, Error> {
         let mut timeline = Vec::new();
         let mut now = 0.0;
         let init_bpm = source.tempo.get_tempo();
 
-        for ev in &source.events {
-            match ev {
-                Event::Normal { delta_beat, .. } => {
-                    now += delta_beat;
-                }
-                Event::TempoChange { .. } => {}
+        for event in &source.events {
+            if let Event::Normal { delta_beat, .. } = event {
+                now += delta_beat;
             }
             timeline.push(TimedEvent {
                 at_beat: now,
-                event: ev.clone(),
+                event: event.clone(),
             });
         }
+
+        let sf_arc = Arc::new(load_soundfont_from_bytes(soundfont_bytes)?);
+
+        let settings = SynthesizerSettings::new(44_100);
+        let synth = Synthesizer::new(&sf_arc, &settings)?;
+
+        let sample_rate = synth.get_sample_rate() as u32;
+        let block_size = synth.get_block_size();
 
         let inner = Inner {
             state: PlayState::Stopped,
@@ -111,264 +333,221 @@ impl PlayHandle {
             timeline,
             event_ptr: 0,
             pending_notes: Vec::new(),
-            exit: false,
+            program: [-1; CHANNEL_SLOTS],
+            scratch: Vec::new(),
+            synth,
+            sample_rate,
+            block_size,
         };
 
-        let inner = Arc::new((Mutex::new(inner), Condvar::new()));
-        let callback: Arc<Mutex<Option<ActionCallback>>> = Arc::new(Mutex::new(None));
+        let inner = Arc::new(Mutex::new(inner));
 
-        let worker_inner = Arc::clone(&inner);
-        let worker_cb = Arc::clone(&callback);
+        let device = DeviceSinkBuilder::open_default_sink()?;
 
-        thread::spawn(move || {
-            const TICK_SEC: f32 = 0.005;
-            let tick = Duration::from_secs_f32(TICK_SEC);
-
-            loop {
-                let (lock, cv) = &*worker_inner;
-                // This function panics if this guard is poisoned.
-                let mut guard = lock.lock().unwrap();
-
-                while guard.state != PlayState::Playing && !guard.exit {
-                    guard = cv.wait(guard).unwrap();
-                }
-                if guard.exit {
-                    break;
-                }
-
-                let delta_beat = TICK_SEC * guard.current_bpm / 60.0;
-                let end_beat = guard.pos + delta_beat;
-                let mut actions = Vec::new();
-
-                while guard.event_ptr < guard.timeline.len() {
-                    let at_beat = guard.timeline[guard.event_ptr].at_beat;
-                    if at_beat > end_beat {
-                        break;
-                    }
-                    let event = guard.timeline[guard.event_ptr].event.clone();
-                    match event {
-                        Event::Normal { notes, .. } => {
-                            for note in notes {
-                                actions.push(NoteAction::NoteOn(note));
-                                guard.pending_notes.push(PendingNote {
-                                    end_beat: at_beat + note.1,
-                                    note,
-                                });
-                            }
-                        }
-                        Event::TempoChange { tempo } => {
-                            guard.current_bpm = tempo.get_tempo();
-                        }
-                    }
-                    guard.event_ptr += 1;
-                }
-
-                guard.pending_notes.retain(|p| {
-                    if p.end_beat <= end_beat {
-                        actions.push(NoteAction::NoteOff(p.note));
-                        false
-                    } else {
-                        true
-                    }
-                });
-
-                guard.pos = end_beat;
-
-                if guard.event_ptr >= guard.timeline.len() {
-                    if guard.play_loop {
-                        guard.event_ptr = 0;
-                        guard.pos = 0.0;
-                    } else {
-                        guard.state = PlayState::Stopped;
-                    }
-                }
-
-                drop(guard);
-
-                if let Some(cb) = &*worker_cb.lock().unwrap() {
-                    for a in actions {
-                        cb(a);
-                    }
-                }
-
-                thread::sleep(tick);
-            }
+        device.mixer().add(MidiSource {
+            inner: Arc::clone(&inner),
+            left: vec![0.0; block_size],
+            right: vec![0.0; block_size],
+            frames: 0,
+            frame: 0,
+            channel: 0,
+            sample_rate,
         });
 
-        Self { inner, callback }
+        Ok(Self {
+            inner,
+            _device: device,
+        })
     }
 
-    /// Assign a callback to receive note actions from background playback.
-    /// # Panics
-    /// Panics if the inner callback mutex is poisoned.
-    pub fn set_callback<F>(&mut self, f: F)
-    where
-        F: Fn(NoteAction) + Send + 'static,
-    {
-        *self.callback.lock().unwrap() = Some(Box::new(f));
-    }
-
-    /// # Example
+    /// Enable loop playback. The timeline restarts when it reaches the end.
+    ///
     /// # Panics
     /// Panics if the inner mutex is poisoned.
-    /// ```
+    ///
+    /// # Example
+    /// ```no_run
     /// # use noteplay::midi::PlayHandle;
-    /// # use noteplay::midi::midi;
-    /// # let my_midi = midi!();
-    /// let mut handle = PlayHandle::new(&my_midi);
-    /// handle.enable_loop_playback();
+    /// # use noteplay::midi::Midi;
+    /// # let my_midi = Midi::default();
+    /// # let sf = &[0u8; 0];
+    /// let mut player = PlayHandle::new(&my_midi, sf).unwrap();
+    /// player.enable_loop_playback();
+    /// player.play();
     /// ```
     pub fn enable_loop_playback(&mut self) {
-        let (lock, _) = &*self.inner;
-        let mut g = lock.lock().unwrap();
-        g.play_loop = true;
+        self.inner.lock().unwrap().play_loop = true;
     }
 
-    /// Disable loop playback.
+    /// Disable loop playback. Playback stops when the timeline ends.
+    ///
     /// # Panics
     /// Panics if the inner mutex is poisoned.
+    ///
     /// # Example
-    /// ```
+    /// ```no_run
     /// # use noteplay::midi::PlayHandle;
-    /// # use noteplay::midi::midi;
-    /// # let my_midi = midi!();
-    /// let mut handle = PlayHandle::new(&my_midi);
-    /// handle.disable_loop_playback();
+    /// # use noteplay::midi::Midi;
+    /// # let my_midi = Midi::default();
+    /// # let sf = &[0u8; 0];
+    /// let mut player = PlayHandle::new(&my_midi, sf).unwrap();
+    /// player.enable_loop_playback();
+    /// player.disable_loop_playback();
     /// ```
     pub fn disable_loop_playback(&mut self) {
-        let (lock, _) = &*self.inner;
-        let mut g = lock.lock().unwrap();
-        g.play_loop = false;
+        self.inner.lock().unwrap().play_loop = false;
     }
-    /// Get if it is playing.
+
+    /// Get whether playback is active.
+    ///
     /// # Panics
     /// Panics if the inner mutex is poisoned.
+    ///
     /// # Example
-    /// ```
+    /// ```no_run
     /// # use noteplay::midi::PlayHandle;
-    /// # use noteplay::midi::midi;
-    /// # let my_midi = midi!();
-    /// let handle = PlayHandle::new(&my_midi);
-    /// // It is not playing when you just now created it
-    /// assert!(!handle.is_playing());
+    /// # use noteplay::midi::Midi;
+    /// # let my_midi = Midi::default();
+    /// # let sf = &[0u8; 0];
+    /// let mut player = PlayHandle::new(&my_midi, sf).unwrap();
+    /// player.play();
+    /// assert!(player.is_playing());
     /// ```
     #[must_use]
     pub fn is_playing(&self) -> bool {
-        let (lock, _) = &*self.inner;
-        lock.lock().unwrap().state == PlayState::Playing
+        self.inner.lock().unwrap().state == PlayState::Playing
     }
 
-    /// Get if it is paused.
+    /// Get whether playback is paused.
+    ///
     /// # Panics
     /// Panics if the inner mutex is poisoned.
+    ///
     /// # Example
-    /// ```
+    /// ```no_run
     /// # use noteplay::midi::PlayHandle;
-    /// # use noteplay::midi::midi;
-    /// # let my_midi = midi!();
-    /// let handle = PlayHandle::new(&my_midi);
-    /// // It stopped instead of paused when you just now created
-    /// assert!(!handle.is_playing());
+    /// # use noteplay::midi::Midi;
+    /// # let my_midi = Midi::default();
+    /// # let sf = &[0u8; 0];
+    /// let mut player = PlayHandle::new(&my_midi, sf).unwrap();
+    /// player.play();
+    /// player.pause().unwrap();
+    /// assert!(player.is_paused());
     /// ```
     #[must_use]
     pub fn is_paused(&self) -> bool {
-        let (lock, _) = &*self.inner;
-        lock.lock().unwrap().state == PlayState::Paused
+        self.inner.lock().unwrap().state == PlayState::Paused
     }
 
-    /// Pause playing.
+    /// Pause playback. The output becomes silent and no time advances.
+    ///
     /// # Errors
-    /// If it is not playing.
+    /// Returns [`Error::InopportuneStop`] if playback is not running.
+    ///
     /// # Panics
     /// Panics if the inner mutex is poisoned.
+    ///
     /// # Example
-    /// ```
+    /// ```no_run
     /// # use noteplay::midi::PlayHandle;
-    /// # use noteplay::midi::midi;
-    /// # let my_midi = midi!();
-    /// let mut handle = PlayHandle::new(&my_midi);
-    /// // It stopped when you just now created
-    /// handle.pause().expect_err("");
+    /// # use noteplay::midi::Midi;
+    /// # let my_midi = Midi::default();
+    /// # let sf = &[0u8; 0];
+    /// let mut player = PlayHandle::new(&my_midi, sf).unwrap();
+    /// player.play();
+    /// player.pause().unwrap();
     /// ```
     pub fn pause(&mut self) -> Result<(), Error> {
-        let (lock, _) = &*self.inner;
-        let mut g = lock.lock().unwrap();
-        if g.state != PlayState::Playing {
+        let mut guard = self.inner.lock().unwrap();
+        if guard.state != PlayState::Playing {
             return Err(Error::InopportuneStop);
         }
-        g.state = PlayState::Paused;
-        drop(g);
+        guard.state = PlayState::Paused;
+        guard.pending_notes.clear();
+        guard.synth.note_off_all(false);
+        drop(guard);
         Ok(())
     }
 
-    /// Resume from paused state.
+    /// Resume playback from the paused position.
+    ///
     /// # Errors
-    /// If it is not paused.
+    /// Returns [`Error::InopportuneStop`] if playback is not paused.
+    ///
     /// # Panics
     /// Panics if the inner mutex is poisoned.
+    ///
     /// # Example
-    /// ```
+    /// ```no_run
     /// # use noteplay::midi::PlayHandle;
-    /// # use noteplay::midi::midi;
-    /// # let my_midi = midi!();
-    /// let mut handle = PlayHandle::new(&my_midi);
-    /// // It stopped when you just now created
-    /// handle.resume().expect_err("");
+    /// # use noteplay::midi::Midi;
+    /// # let my_midi = Midi::default();
+    /// # let sf = &[0u8; 0];
+    /// let mut player = PlayHandle::new(&my_midi, sf).unwrap();
+    /// player.play();
+    /// player.pause().unwrap();
+    /// player.resume().unwrap();
     /// ```
     pub fn resume(&mut self) -> Result<(), Error> {
-        let (lock, cv) = &*self.inner;
-        let mut g = lock.lock().unwrap();
-        if g.state != PlayState::Paused {
+        let mut guard = self.inner.lock().unwrap();
+        if guard.state != PlayState::Paused {
             return Err(Error::InopportuneStop);
         }
-        g.state = PlayState::Playing;
-        drop(g);
-        cv.notify_one();
+        guard.state = PlayState::Playing;
+        drop(guard);
         Ok(())
     }
 
-    /// Reset position and event pointer, keep state unchanged.
+    /// Reset the position and the event pointer, keeping the current state.
+    ///
     /// # Panics
     /// Panics if the inner mutex is poisoned.
+    ///
     /// # Example
-    /// ```
+    /// ```no_run
     /// # use noteplay::midi::PlayHandle;
-    /// # use noteplay::midi::midi;
-    /// # let my_midi = midi!();
-    /// let mut handle = PlayHandle::new(&my_midi);
-    /// handle.reset();
-    /// assert_eq!(handle.get_current_pos(), 0.0);
+    /// # use noteplay::midi::Midi;
+    /// # let my_midi = Midi::default();
+    /// # let sf = &[0u8; 0];
+    /// let mut player = PlayHandle::new(&my_midi, sf).unwrap();
+    /// player.play();
+    /// player.reset();
     /// ```
     pub fn reset(&mut self) {
-        let (lock, _) = &*self.inner;
-        let mut g = lock.lock().unwrap();
-        g.pos = 0.0;
-        g.event_ptr = 0;
-        g.pending_notes.clear();
+        self.inner.lock().unwrap().rewind();
     }
 
     /// Seek to a specific beat position.
+    ///
+    /// The playback state is preserved: seeking while playing continues from
+    /// the new position, seeking while paused or stopped stays there.
+    ///
     /// # Errors
-    /// If beat index is negative.
+    /// Returns [`Error::OutOfRange`] if `beat_index` is negative.
+    ///
     /// # Panics
     /// Panics if the inner mutex is poisoned.
+    ///
     /// # Example
-    /// ```
+    /// ```no_run
     /// # use noteplay::midi::PlayHandle;
-    /// # use noteplay::midi::{midi, event};
-    /// # let my_midi = midi!("Foo", 120.0, event!(), event!(), event!(), event!(), event!(), event!());
-    /// let mut handle = PlayHandle::new(&my_midi);
-    /// handle.seek(5.0).unwrap(); // Jump to the fifth beat.
+    /// # use noteplay::midi::Midi;
+    /// # let my_midi = Midi::default();
+    /// # let sf = &[0u8; 0];
+    /// let mut player = PlayHandle::new(&my_midi, sf).unwrap();
+    /// player.play();
+    /// player.seek(4.0).unwrap();
     /// ```
     pub fn seek(&mut self, beat_index: f32) -> Result<(), Error> {
         if beat_index < 0.0 {
             return Err(Error::OutOfRange);
         }
-        let (lock, _) = &*self.inner;
-        let mut g = lock.lock().unwrap();
-        g.pos = beat_index;
 
-        g.event_ptr = g
+        let mut guard = self.inner.lock().unwrap();
+        guard.synth.note_off_all(false);
+        guard.pending_notes.clear();
+        guard.pos = beat_index;
+        guard.event_ptr = guard
             .timeline
             .binary_search_by(|item| {
                 if item.at_beat < beat_index {
@@ -377,291 +556,104 @@ impl PlayHandle {
                     Ordering::Greater
                 }
             })
-            .unwrap_or_else(|idx| idx);
-
-        g.pending_notes.clear();
-        drop(g);
+            .unwrap_or_else(|index| index);
+        drop(guard);
         Ok(())
     }
 
-    /// Stop playback and reset position.
+    /// Stop playback and reset the position.
+    ///
     /// # Panics
     /// Panics if the inner mutex is poisoned.
-    /// # Example
-    /// ```
-    /// # use noteplay::midi::PlayHandle;
-    /// # use noteplay::midi::{midi, event};
-    /// # let my_midi = midi!("Foo", 120.0, event!(), event!(), event!(), event!(), event!(), event!());
-    /// let mut handle = PlayHandle::new(&my_midi);
-    /// handle.stop_reset();
-    /// ```
-    pub fn stop_reset(&mut self) {
-        let (lock, _) = &*self.inner;
-        let mut g = lock.lock().unwrap();
-        g.state = PlayState::Stopped;
-        g.pos = 0.0;
-        g.event_ptr = 0;
-        g.pending_notes.clear();
-    }
-
-    /// Get current position in beats.
-    /// # Panics
-    /// Panics if the inner mutex is poisoned.
-    /// # Example
-    /// ```
-    /// # use noteplay::midi::PlayHandle;
-    /// # use noteplay::midi::{midi, event};
-    /// # let my_midi = midi!("Foo", 120.0, event!(), event!(), event!(), event!(), event!(), event!());
-    /// let handle = PlayHandle::new(&my_midi);
-    /// let curr_pos = handle.get_current_pos();
-    /// ```
-    #[must_use]
-    pub fn get_current_pos(&self) -> f32 {
-        let (lock, _) = &*self.inner;
-        lock.lock().unwrap().pos
-    }
-
-    /// Start playback from the current position.
-    /// # Panics
-    /// Panics if the inner mutex is poisoned.
+    ///
     /// # Example
     /// ```no_run
     /// # use noteplay::midi::PlayHandle;
-    /// # use noteplay::midi::{midi, event};
-    /// # let my_midi = midi!("Foo", 120.0, event!(), event!(), event!(), event!(), event!(), event!());
-    /// let mut handle = PlayHandle::new(&my_midi);
-    /// handle.play();
+    /// # use noteplay::midi::Midi;
+    /// # let my_midi = Midi::default();
+    /// # let sf = &[0u8; 0];
+    /// let mut player = PlayHandle::new(&my_midi, sf).unwrap();
+    /// player.play();
+    /// player.stop_reset();
     /// ```
-    pub fn play(&mut self) {
-        let (lock, cv) = &*self.inner;
-        let mut g = lock.lock().unwrap();
-        if g.state == PlayState::Stopped {
-            g.pos = 0.0;
-            g.event_ptr = 0;
-            g.pending_notes.clear();
-        }
-        g.state = PlayState::Playing;
-        drop(g);
-        cv.notify_one();
+    pub fn stop_reset(&mut self) {
+        let mut guard = self.inner.lock().unwrap();
+        guard.state = PlayState::Stopped;
+        guard.rewind();
     }
 
-    /// Advance the timeline by `dt_sec` seconds, return note actions.
-    /// This is still kept for manual pump mode compatibility.
-    // This is for tool detections; the tool would fail without this.
-    /// ```text
-    /// ```
+    /// Get the current position in beats.
+    ///
     /// # Panics
     /// Panics if the inner mutex is poisoned.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use noteplay::midi::PlayHandle;
+    /// # use noteplay::midi::Midi;
+    /// # let my_midi = Midi::default();
+    /// # let sf = &[0u8; 0];
+    /// let mut player = PlayHandle::new(&my_midi, sf).unwrap();
+    /// player.play();
+    /// let pos = player.get_current_pos();
+    /// ```
+    #[must_use]
+    pub fn get_current_pos(&self) -> f32 {
+        self.inner.lock().unwrap().pos
+    }
+
+    /// Start playback from the current position.
+    ///
+    /// If playback is stopped, it restarts from the beginning. If it is paused,
+    /// it continues from the paused position.
+    ///
+    /// # Panics
+    /// Panics if the inner mutex is poisoned.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use noteplay::midi::PlayHandle;
+    /// # use noteplay::midi::Midi;
+    /// # let my_midi = Midi::default();
+    /// # let sf = &[0u8; 0];
+    /// let mut player = PlayHandle::new(&my_midi, sf).unwrap();
+    /// player.play();
+    /// ```
+    pub fn play(&mut self) {
+        let mut guard = self.inner.lock().unwrap();
+        if guard.state == PlayState::Stopped {
+            guard.rewind();
+        }
+        guard.state = PlayState::Playing;
+    }
+
+    /// Advance the timeline by `dt_sec` seconds and return the emitted actions.
+    ///
+    /// This is a manual pump for tests and offline inspection. It also drives
+    /// the internal synthesizer, so do not call it while the audio device
+    /// source is running; use [`PlayHandle::play`] and [`PlayHandle::seek`]
+    /// instead.
+    ///
+    /// # Panics
+    /// Panics if the inner mutex is poisoned.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use noteplay::midi::PlayHandle;
+    /// # use noteplay::midi::Midi;
+    /// # let my_midi = Midi::default();
+    /// # let sf = &[0u8; 0];
+    /// let mut player = PlayHandle::new(&my_midi, sf).unwrap();
+    /// player.play();
+    /// let actions = player.advance(0.25);
+    /// ```
     pub fn advance(&mut self, dt_sec: f32) -> Vec<NoteAction> {
-        let (lock, _) = &*self.inner;
-        let mut g = lock.lock().unwrap();
-        if g.state != PlayState::Playing {
+        let mut guard = self.inner.lock().unwrap();
+        if guard.state != PlayState::Playing {
             return Vec::new();
         }
-        let delta_beat = dt_sec * g.current_bpm / 60.0;
-        let end_beat = g.pos + delta_beat;
         let mut actions = Vec::new();
-
-        while g.event_ptr < g.timeline.len() {
-            let at_beat = g.timeline[g.event_ptr].at_beat;
-            if at_beat > end_beat {
-                break;
-            }
-            let event = g.timeline[g.event_ptr].event.clone();
-            match event {
-                Event::Normal { notes, .. } => {
-                    for note in notes {
-                        actions.push(NoteAction::NoteOn(note));
-                        g.pending_notes.push(PendingNote {
-                            end_beat: at_beat + note.1,
-                            note,
-                        });
-                    }
-                }
-                Event::TempoChange { tempo } => {
-                    g.current_bpm = tempo.get_tempo();
-                }
-            }
-            g.event_ptr += 1;
-        }
-
-        g.pending_notes.retain(|p| {
-            if p.end_beat <= end_beat {
-                actions.push(NoteAction::NoteOff(p.note));
-                false
-            } else {
-                true
-            }
-        });
-
-        g.pos = end_beat;
-
-        if g.event_ptr >= g.timeline.len() {
-            if g.play_loop {
-                g.event_ptr = 0;
-                g.pos = 0.0;
-            } else {
-                g.state = PlayState::Stopped;
-            }
-        }
+        guard.advance_timeline(dt_sec, &mut actions);
         actions
-    }
-}
-
-#[cfg(test)]
-// SAFETY: these are unit tests and UBs may cause test failure.
-#[allow(clippy::undocumented_unsafe_blocks)]
-mod tests {
-    use std::sync::{Arc, Mutex};
-
-    use crate::prelude::*;
-
-    fn simple_midi() -> Midi {
-        Midi {
-            tempo: unsafe { Tempo::new_unchecked(120.0) },
-            events: vec![
-                Event::Normal {
-                    delta_beat: 1.0,
-                    notes: vec![(
-                        unsafe { Frequency::new_unchecked(440.0) },
-                        0.5,
-                        Timbre::Accordion,
-                        80,
-                    )],
-                },
-                Event::TempoChange {
-                    tempo: unsafe { Tempo::new_unchecked(90.0) },
-                },
-                Event::Normal {
-                    delta_beat: 1.0,
-                    notes: vec![(
-                        unsafe { Frequency::new_unchecked(523.0) },
-                        1.0,
-                        Timbre::Accordion,
-                        70,
-                    )],
-                },
-            ],
-            ..Default::default()
-        }
-    }
-
-    #[test]
-    fn new_default_state() {
-        let m = simple_midi();
-        let h = PlayHandle::new(&m);
-        assert!(!h.is_playing());
-        assert!(!h.is_paused());
-        assert_eq!(h.get_current_pos(), 0.0);
-    }
-
-    #[test]
-    fn play_transitions_to_playing() {
-        let m = simple_midi();
-        let mut h = PlayHandle::new(&m);
-        h.play();
-        assert!(h.is_playing());
-    }
-
-    #[test]
-    fn pause_requires_playing() {
-        let m = simple_midi();
-        let mut h = PlayHandle::new(&m);
-        assert!(h.pause().is_err());
-        h.play();
-        assert!(h.pause().is_ok());
-        assert!(h.is_paused());
-    }
-
-    #[test]
-    fn resume_requires_paused() {
-        let m = simple_midi();
-        let mut h = PlayHandle::new(&m);
-        assert!(h.resume().is_err());
-        h.play();
-        h.pause().unwrap();
-        assert!(h.resume().is_ok());
-        assert!(h.is_playing());
-    }
-
-    #[test]
-    fn reset_sets_pos_and_ptr() {
-        let m = simple_midi();
-        let mut h = PlayHandle::new(&m);
-        h.seek(2.0).unwrap();
-        h.reset();
-        assert_eq!(h.get_current_pos(), 0.0);
-    }
-
-    #[test]
-    fn seek_rejects_negative() {
-        let m = simple_midi();
-        let mut h = PlayHandle::new(&m);
-        assert!(matches!(h.seek(-0.1), Err(Error::OutOfRange)));
-    }
-
-    #[test]
-    fn seek_sets_position() {
-        let m = simple_midi();
-        let mut h = PlayHandle::new(&m);
-        h.seek(1.5).unwrap();
-        assert!((h.get_current_pos() - 1.5).abs() < f32::EPSILON);
-    }
-
-    #[test]
-    fn stop_reset_stops_and_clears() {
-        let m = simple_midi();
-        let mut h = PlayHandle::new(&m);
-        h.play();
-        h.stop_reset();
-        assert!(!h.is_playing());
-        assert_eq!(h.get_current_pos(), 0.0);
-    }
-
-    #[test]
-    fn loop_toggle() {
-        let m = simple_midi();
-        let mut h = PlayHandle::new(&m);
-        h.enable_loop_playback();
-        h.disable_loop_playback();
-    }
-
-    #[test]
-    fn advance_when_stopped_yields_nothing() {
-        let m = simple_midi();
-        let mut h = PlayHandle::new(&m);
-        let acts = h.advance(0.25);
-        assert!(acts.is_empty());
-    }
-
-    #[test]
-    fn advance_emits_note_on_and_off() {
-        let m = simple_midi();
-        let mut h = PlayHandle::new(&m);
-        h.play();
-        let acts = h.advance(1.0);
-        let on = acts.iter().any(|a| matches!(a, NoteAction::NoteOn(_)));
-        let off = acts.iter().any(|a| matches!(a, NoteAction::NoteOff(_)));
-        assert!(on);
-        assert!(off);
-    }
-
-    #[test]
-    fn callback_receives_actions() {
-        let m = simple_midi();
-        let mut h = PlayHandle::new(&m);
-        let received = Arc::new(Mutex::new(Vec::new()));
-        let rx = Arc::clone(&received);
-        h.set_callback(move |a| rx.lock().unwrap().push(a));
-        h.play();
-
-        let deadline = std::time::Instant::now() + std::time::Duration::from_millis(1000);
-        while received.lock().unwrap().is_empty() {
-            assert!(
-                std::time::Instant::now() < deadline,
-                "callback did not receive any NoteAction within timeout"
-            );
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
     }
 }

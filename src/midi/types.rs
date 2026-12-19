@@ -13,6 +13,17 @@ use crate::{
 /// Runtime note: (frequency Hz, duration beat, Timbre, velocity).
 pub type Note = (Frequency, f32, Timbre, i32);
 
+/// Provides a conversion of frequency to midi key.
+pub trait NoteToMidiKey {
+    /// Provides a conversion of frequency to midi key.
+    fn key(&self) -> i32;
+}
+impl NoteToMidiKey for Note {
+    fn key(&self) -> i32 {
+        crate::soundfont::types::freq_to_midi(self.0.get_freq())
+    }
+}
+
 /// Const-static raw note: (semi offset, duration beat, Timbre, velocity).
 /// A4 = 0. Convert to [`Note`] at runtime with semi2freq.
 #[derive(Debug, Clone, Copy)]
