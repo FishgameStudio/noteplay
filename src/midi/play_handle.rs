@@ -48,6 +48,7 @@ struct PendingNote {
     note: Note,
 }
 
+#[derive(Debug)]
 struct Inner {
     state: PlayState,
     play_loop: bool,
@@ -64,6 +65,11 @@ struct Inner {
 pub struct PlayHandle {
     inner: Arc<(Mutex<Inner>, Condvar)>,
     callback: Arc<Mutex<Option<ActionCallback>>>,
+}
+impl std::fmt::Debug for PlayHandle {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PlayHandle").finish_non_exhaustive()
+    }
 }
 
 impl PlayHandle {

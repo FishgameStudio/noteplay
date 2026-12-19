@@ -6,6 +6,7 @@ use crate::Error;
 
 /// A structure that stores a legal [`f32`] number of a frequency.
 #[derive(Debug, PartialEq, Clone, Copy)]
+#[non_exhaustive]
 pub struct Frequency {
     freq: f32,
 }
@@ -102,6 +103,7 @@ impl Frequency {
 
 /// BPM, beats per seconds.
 #[derive(Debug, PartialEq, Clone, Copy)]
+#[non_exhaustive]
 pub struct Tempo {
     tempo: f32,
 }

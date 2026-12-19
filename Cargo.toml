@@ -6,6 +6,26 @@ description = "A Rust library for note parsing, beat-based arrangement, MIDI tim
 license = "MIT"
 repository = "https://github.com/FishgameStudio/noteplay"
 readme = "README.md"
+categories = [
+    "audio",
+    "multimedia",
+    "encoding",
+    "parsing",
+    "music",
+]
+keywords = [
+    "audio",
+    "midi",
+    "soundfont",
+    "music",
+    "synthesis",
+    "qmid",
+    "general-midi",
+    "pitch",
+    "chord",
+    "sequencer",
+]
+
 
 [features]
 default = []

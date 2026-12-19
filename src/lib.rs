@@ -1,5 +1,6 @@
 #![deny(
     missing_docs,
+    missing_abi,
     non_snake_case,
     non_ascii_idents,
     non_camel_case_types,
@@ -9,15 +10,12 @@
     trivial_casts,
     trivial_numeric_casts,
     missing_copy_implementations,
+    missing_debug_implementations,
+    missing_unsafe_on_extern,
     unused_import_braces,
-    unused_qualifications,
-    clippy::correctness
+    unused_qualifications
 )]
 #![warn(
-    clippy::suspicious,
-    clippy::style,
-    clippy::complexity,
-    clippy::perf,
     clippy::float_cmp,
     clippy::if_not_else,
     clippy::needless_borrow,
@@ -40,7 +38,8 @@
     clippy::semicolon_if_nothing_returned,
     clippy::doc_markdown,
     clippy::must_use_candidate,
-    clippy::missing_const_for_fn
+    clippy::missing_const_for_fn,
+    clippy::cargo
 )]
 #![allow(
     // this lint always reports falsely
@@ -50,6 +49,7 @@
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
+    clippy::multiple_crate_versions,
     // This lint generates a strange suggestion
     clippy::assert_is_empty,
 )]
