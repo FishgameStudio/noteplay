@@ -1,11 +1,12 @@
 # Noteplay
 
-![Stars](https://img.shields.io/github/stars/FishgameStudio/noteplay)
-![Forks](https://img.shields.io/github/forks/FishgameStudio/noteplay)
+[![BuildStatus](https://github.com/FishgameStudio/noteplay/actions/workflows/ci.yml/badge.svg)](https://github.com/FishgameStudio/noteplay/actions/workflows/ci.yml)
 [![Crates.io](https://img.shields.io/crates/v/noteplay)](https://crates.io/crates/noteplay)
 ![Downloads](https://img.shields.io/crates/d/noteplay)
 ![License](https://img.shields.io/crates/l/noteplay)
-[![BuildStatus](https://github.com/FishgameStudio/noteplay/actions/workflows/ci.yml/badge.svg)](https://github.com/FishgameStudio/noteplay/actions/workflows/ci.yml)
+![Stars](https://img.shields.io/github/stars/FishgameStudio/noteplay)
+![Forks](https://img.shields.io/github/forks/FishgameStudio/noteplay)
+![Rustc](https://img.shields.io/badge/Rust-1.100.0-black?logo=rust)
 
 **Noteplay** is a Rust library for turning scientific-pitch notes, frequencies, and beat-based arrangements into audio. It supports real-time sine-wave playback, GM instrument playback through SoundFonts, chord parsing, QMid serialization, static musical arrangements, and optional built-in songs.
 
