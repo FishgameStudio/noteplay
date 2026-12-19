@@ -1,5 +1,6 @@
 //! Player for deserialized structure.
 use crate::Error;
+use crate::core::Frequency;
 use crate::core::note_player::NotePlayer;
 use crate::midi::types::{Event, Midi};
 use std::time::Duration;
@@ -64,6 +65,15 @@ impl MidiPlayer {
         midi.validate(Some(np))?;
 
         ////// PLAYBACK //////
+
+        // The first note always fails to trigger,
+        // so play a "warm-up dummy note" to make it ready.
+        np.play_freq_async(
+            // SAFETY: 440.0 is a valid frequency.
+            unsafe { Frequency::new_unchecked(440.0) },
+            Duration::from_secs_f32(0.0),
+            0,
+        );
 
         let mut sec_per_beat = midi.get_spb().as_secs_f32();
 

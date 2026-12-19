@@ -812,3 +812,73 @@ pub const SILENT_NIGHT: MidiRaw = m!(
         ]
     ),
 );
+
+/// Song: *Drumbeat*
+///
+/// Recommended to play this in a loop.
+pub const DRUM_BEAT: MidiRaw = m!(
+    "Drumbeat",
+    140.0,
+    e!(
+        0.0,
+        [
+            ("A4", 0.5, Timpani),
+            ("A3", 0.5, SynthDrum),
+            ("A4", 0.5, BrightAcousticPiano)
+        ]
+    ),
+    e!(
+        0.5,
+        [("A3", 0.5, SynthDrum), ("F4", 0.5, BrightAcousticPiano)]
+    ),
+    e!(0.5, [("A3", 0.5, SynthDrum)]),
+    e!(0.5, [("A3", 0.5, SynthDrum)]),
+    e!(0.5, [("A3", 0.5, SynthDrum)]),
+    e!(
+        0.5,
+        [
+            ("A4", 0.5, Timpani),
+            ("A3", 0.5, SynthDrum),
+            ("F4", 0.5, BrightAcousticPiano)
+        ]
+    ),
+    e!(
+        0.5,
+        [("A3", 0.5, SynthDrum), ("D4", 0.5, BrightAcousticPiano)]
+    ),
+    e!(
+        0.5,
+        [("A3", 0.5, SynthDrum), ("F4", 0.5, BrightAcousticPiano)]
+    ),
+    e!(
+        0.5,
+        [
+            ("A4", 0.5, Timpani),
+            ("A3", 0.5, SynthDrum),
+            ("A4", 0.5, BrightAcousticPiano)
+        ]
+    ),
+    e!(
+        0.5,
+        [("A3", 0.5, SynthDrum), ("E4", 0.5, BrightAcousticPiano)]
+    ),
+    e!(0.5, [("A3", 0.5, SynthDrum)]),
+    e!(0.5, [("A3", 0.5, SynthDrum)]),
+    e!(0.5, [("A3", 0.5, SynthDrum)]),
+    e!(
+        0.5,
+        [
+            ("A4", 0.5, Timpani),
+            ("A3", 0.5, SynthDrum),
+            ("E4", 0.5, BrightAcousticPiano)
+        ]
+    ),
+    e!(
+        0.5,
+        [("A3", 0.5, SynthDrum), ("C#4", 0.5, BrightAcousticPiano)]
+    ),
+    e!(
+        0.5,
+        [("A3", 0.5, SynthDrum), ("E4", 0.5, BrightAcousticPiano)]
+    ),
+);
