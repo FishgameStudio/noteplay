@@ -509,6 +509,8 @@ impl PlayHandle {
 }
 
 #[cfg(test)]
+// SAFETY: these are unit tests and UBs may cause test failure.
+#[allow(clippy::undocumented_unsafe_blocks)]
 mod tests {
     use std::sync::{Arc, Mutex};
 
@@ -516,18 +518,28 @@ mod tests {
 
     fn simple_midi() -> Midi {
         Midi {
-            tempo: Tempo::new_unchecked(120.0),
+            tempo: unsafe { Tempo::new_unchecked(120.0) },
             events: vec![
                 Event::Normal {
                     delta_beat: 1.0,
-                    notes: vec![(Frequency::new_unchecked(440.0), 0.5, Timbre::Accordion, 80)],
+                    notes: vec![(
+                        unsafe { Frequency::new_unchecked(440.0) },
+                        0.5,
+                        Timbre::Accordion,
+                        80,
+                    )],
                 },
                 Event::TempoChange {
-                    tempo: Tempo::new_unchecked(90.0),
+                    tempo: unsafe { Tempo::new_unchecked(90.0) },
                 },
                 Event::Normal {
                     delta_beat: 1.0,
-                    notes: vec![(Frequency::new_unchecked(523.0), 1.0, Timbre::Accordion, 70)],
+                    notes: vec![(
+                        unsafe { Frequency::new_unchecked(523.0) },
+                        1.0,
+                        Timbre::Accordion,
+                        70,
+                    )],
                 },
             ],
             ..Default::default()

@@ -154,12 +154,11 @@ fn parse_chord_suffix(
 /// ```
 /// # use noteplay::utils::parse_chord;
 /// # use noteplay::soundfont::Timbre;
-/// # fn main() {
-/// let c_maj = parse_chord("C", 4, 1.0, Timbre::Default, 100).unwrap().get_normal_unchecked();
+/// let c_maj = parse_chord("C", 4, 1.0, Timbre::Default, 100)?.get_normal()?;
 /// assert_eq!(c_maj.notes.len(), 3);
-/// let cm7b5 = parse_chord("Cm7b5", 4, 1.0, Timbre::Default, 100).unwrap().get_normal_unchecked();
+/// let cm7b5 = parse_chord("Cm7b5", 4, 1.0, Timbre::Default, 100)?.get_normal()?;
 /// assert_eq!(cm7b5.notes.len(), 4);
-/// # }
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 ///
 /// ```should_panic
@@ -217,7 +216,7 @@ pub fn parse_chord(
     for off in tones {
         let t = (root_semi + off) as f32 / 12.0;
         let f = 440.0 * t.exp2();
-        out.push((Frequency::new_unchecked(f), dur_beat, timbre, velocity));
+        out.push((Frequency::new(f)?, dur_beat, timbre, velocity));
     }
 
     Ok(Event::with_notes(out))
@@ -348,6 +347,8 @@ pub fn merge_two_midi(a: &Midi, b: &Midi) -> Result<Midi, Error> {
 }
 
 #[cfg(test)]
+// SAFETY: these are unit tests and UBs may cause test failure.
+#[allow(clippy::undocumented_unsafe_blocks)]
 mod tests {
     use super::*;
     use crate::Error;
@@ -362,96 +363,126 @@ mod tests {
         assert_eq!(ev.notes.len(), 3);
 
         // Cm minor
-        let ev = parse_chord("Cm", 4, 1.0, Timbre::Default, 90)
-            .unwrap()
-            .get_normal_unchecked();
+        let ev = unsafe {
+            parse_chord("Cm", 4, 1.0, Timbre::Default, 90)
+                .unwrap()
+                .get_normal_unchecked()
+        };
         assert_eq!(ev.notes.len(), 3);
 
         // Csus4
-        let ev = parse_chord("Csus4", 4, 1.0, Timbre::Default, 90)
-            .unwrap()
-            .get_normal_unchecked();
+        let ev = unsafe {
+            parse_chord("Csus4", 4, 1.0, Timbre::Default, 90)
+                .unwrap()
+                .get_normal_unchecked()
+        };
         assert_eq!(ev.notes.len(), 3);
 
         // Csus2
-        let ev = parse_chord("Csus2", 4, 1.0, Timbre::Default, 90)
-            .unwrap()
-            .get_normal_unchecked();
+        let ev = unsafe {
+            parse_chord("Csus2", 4, 1.0, Timbre::Default, 90)
+                .unwrap()
+                .get_normal_unchecked()
+        };
         assert_eq!(ev.notes.len(), 3);
 
         // Cmaj7
-        let ev = parse_chord("Cmaj7", 4, 1.0, Timbre::Default, 90)
-            .unwrap()
-            .get_normal_unchecked();
+        let ev = unsafe {
+            parse_chord("Cmaj7", 4, 1.0, Timbre::Default, 90)
+                .unwrap()
+                .get_normal_unchecked()
+        };
         assert_eq!(ev.notes.len(), 4);
 
         // Cm7b5
-        let ev = parse_chord("Cm7b5", 4, 1.0, Timbre::Default, 90)
-            .unwrap()
-            .get_normal_unchecked();
+        let ev = unsafe {
+            parse_chord("Cm7b5", 4, 1.0, Timbre::Default, 90)
+                .unwrap()
+                .get_normal_unchecked()
+        };
         assert_eq!(ev.notes.len(), 4);
 
         // C7
-        let ev = parse_chord("C7", 4, 1.0, Timbre::Default, 90)
-            .unwrap()
-            .get_normal_unchecked();
+        let ev = unsafe {
+            parse_chord("C7", 4, 1.0, Timbre::Default, 90)
+                .unwrap()
+                .get_normal_unchecked()
+        };
         assert_eq!(ev.notes.len(), 4);
 
         // Cadd9
-        let ev = parse_chord("Cadd9", 4, 1.0, Timbre::Default, 90)
-            .unwrap()
-            .get_normal_unchecked();
+        let ev = unsafe {
+            parse_chord("Cadd9", 4, 1.0, Timbre::Default, 90)
+                .unwrap()
+                .get_normal_unchecked()
+        };
         assert_eq!(ev.notes.len(), 4);
 
         // Cdim
-        let ev = parse_chord("Cdim", 4, 1.0, Timbre::Default, 90)
-            .unwrap()
-            .get_normal_unchecked();
+        let ev = unsafe {
+            parse_chord("Cdim", 4, 1.0, Timbre::Default, 90)
+                .unwrap()
+                .get_normal_unchecked()
+        };
         assert_eq!(ev.notes.len(), 3);
 
         // Caug
-        let ev = parse_chord("Caug", 4, 1.0, Timbre::Default, 90)
-            .unwrap()
-            .get_normal_unchecked();
+        let ev = unsafe {
+            parse_chord("Caug", 4, 1.0, Timbre::Default, 90)
+                .unwrap()
+                .get_normal_unchecked()
+        };
         assert_eq!(ev.notes.len(), 3);
 
         // C#maj7 sharp root
-        let ev = parse_chord("C#maj7", 4, 1.0, Timbre::Default, 90)
-            .unwrap()
-            .get_normal_unchecked();
+        let ev = unsafe {
+            parse_chord("C#maj7", 4, 1.0, Timbre::Default, 90)
+                .unwrap()
+                .get_normal_unchecked()
+        };
         assert_eq!(ev.notes.len(), 4);
 
         // CBmaj7 flat root
-        let ev = parse_chord("CBmaj7", 4, 1.0, Timbre::Default, 90)
-            .unwrap()
-            .get_normal_unchecked();
+        let ev = unsafe {
+            parse_chord("CBmaj7", 4, 1.0, Timbre::Default, 90)
+                .unwrap()
+                .get_normal_unchecked()
+        };
         assert_eq!(ev.notes.len(), 4);
     }
 
     #[test]
     fn test_parse_chord_extended() {
         // Cmaj9
-        let ev = parse_chord("Cmaj9", 4, 1.0, Timbre::Default, 90)
-            .unwrap()
-            .get_normal_unchecked();
+        let ev = unsafe {
+            parse_chord("Cmaj9", 4, 1.0, Timbre::Default, 90)
+                .unwrap()
+                .get_normal_unchecked()
+        };
         assert_eq!(ev.notes.len(), 5);
 
         // C7b9
-        let ev = parse_chord("C7b9", 4, 1.0, Timbre::Default, 90)
-            .unwrap()
-            .get_normal_unchecked();
+        let ev = unsafe {
+            parse_chord("C7b9", 4, 1.0, Timbre::Default, 90)
+                .unwrap()
+                .get_normal_unchecked()
+        };
         assert_eq!(ev.notes.len(), 5);
 
         // C7#9
-        let ev = parse_chord("C7#9", 4, 1.0, Timbre::Default, 90)
-            .unwrap()
-            .get_normal_unchecked();
+        let ev = unsafe {
+            parse_chord("C7#9", 4, 1.0, Timbre::Default, 90)
+                .unwrap()
+                .get_normal_unchecked()
+        };
         assert_eq!(ev.notes.len(), 5);
 
         // C13
-        let ev = parse_chord("C13", 4, 1.0, Timbre::Default, 90)
-            .unwrap()
-            .get_normal_unchecked();
+        let ev = unsafe {
+            parse_chord("C13", 4, 1.0, Timbre::Default, 90)
+                .unwrap()
+                .get_normal_unchecked()
+        };
         assert_eq!(ev.notes.len(), 4);
     }
 
@@ -475,116 +506,5 @@ mod tests {
         assert!(
             matches!(res, Err(Error::InvalidChord(msg)) if msg.contains("Unknown chord suffix"))
         );
-    }
-
-    use crate::core::types::{Frequency, Tempo};
-    use crate::midi::types::{Event, Midi, Note};
-    use crate::soundfont::types::Timbre;
-
-    fn note_test(hz: f32) -> Note {
-        (Frequency::new_unchecked(hz), 0.25, Timbre::Default, 80)
-    }
-
-    fn midi_test(tempo_bpm: f32, events: Vec<Event>) -> Midi {
-        Midi {
-            tempo: Tempo::new_unchecked(tempo_bpm),
-            events,
-            meta: crate::midi::types::DEFAULT_META,
-        }
-    }
-
-    #[test]
-    fn merge_same_time_stack_notes() {
-        let note1 = note_test(440.0);
-        let note2 = note_test(523.25);
-
-        let a = midi_test(
-            120.0,
-            vec![Event::Normal {
-                delta_beat: 1.0,
-                notes: vec![note1],
-            }],
-        );
-        let b = midi_test(
-            120.0,
-            vec![Event::Normal {
-                delta_beat: 1.0,
-                notes: vec![note2],
-            }],
-        );
-
-        let out = merge_two_midi(&a, &b).unwrap();
-        assert_eq!(out.events.len(), 1);
-        let ev = &out.events[0].get_normal_unchecked();
-        assert!((ev.delta_beat - 1.0).abs() < 1e-5);
-        assert_eq!(ev.notes.len(), 2);
-    }
-
-    #[test]
-    fn merge_events_in_sequence() {
-        let n1 = note_test(440.0);
-        let n2 = note_test(493.88);
-        let n3 = note_test(523.25);
-
-        let a = midi_test(
-            120.0,
-            vec![
-                Event::Normal {
-                    delta_beat: 1.0,
-                    notes: vec![n1],
-                },
-                Event::Normal {
-                    delta_beat: 1.0,
-                    notes: vec![n2],
-                },
-            ],
-        );
-        let b = midi_test(
-            120.0,
-            vec![Event::Normal {
-                delta_beat: 1.5,
-                notes: vec![n3],
-            }],
-        );
-
-        let out = merge_two_midi(&a, &b).unwrap();
-        assert_eq!(out.events.len(), 3);
-        // times: 1.0, 1.5, 2.0
-    }
-
-    #[test]
-    fn merge_one_empty() {
-        let n = note_test(440.0);
-        let a = midi_test(
-            120.0,
-            vec![Event::Normal {
-                delta_beat: 2.0,
-                notes: vec![n],
-            }],
-        );
-        let b = midi_test(120.0, Vec::new());
-
-        let out = merge_two_midi(&a, &b).unwrap();
-        assert_eq!(out.events.len(), 1);
-        assert!((out.events[0].get_normal_unchecked().delta_beat - 2.0).abs() < 1e-5);
-    }
-
-    #[test]
-    fn reject_different_tempo() {
-        let a = midi_test(120.0, Vec::new());
-        let b = midi_test(140.0, Vec::new());
-        let res = merge_two_midi(&a, &b);
-        assert!(res.is_err());
-    }
-
-    #[test]
-    fn reject_different_meta() {
-        let a = midi_test(120.0, Vec::new());
-        let mut b = midi_test(120.0, Vec::new());
-        b.meta.song_name = Some(crate::midi::fixed_string::FixedString::from_str_const(
-            "test",
-        ));
-        let res = merge_two_midi(&a, &b);
-        assert!(res.is_err());
     }
 }

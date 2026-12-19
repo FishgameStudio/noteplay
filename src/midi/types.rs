@@ -65,9 +65,10 @@ impl NormalEvent {
     /// # use noteplay::midi::NormalEvent;
     /// # use noteplay::soundfont::Timbre;
     /// let event = NormalEvent::with_notes(vec![
-    ///     (Frequency::new_unchecked(440.0), 1.0, Timbre::Default, 90)
+    ///     (Frequency::new(440.0)?, 1.0, Timbre::Default, 90)
     /// ]);
     /// assert_eq!(event.notes.len(), 1);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
     #[must_use]
     pub const fn with_notes(notes: Vec<Note>) -> Self {
@@ -156,9 +157,10 @@ impl Event {
     /// # use noteplay::midi::Event;
     /// # use noteplay::soundfont::Timbre;
     /// let event = Event::with_notes(vec![
-    ///     (Frequency::new_unchecked(440.0), 1.0, Timbre::Default, 90)
+    ///     (Frequency::new(440.0)?, 1.0, Timbre::Default, 90)
     /// ]);
-    /// assert_eq!(event.get_normal().unwrap().notes.len(), 1);
+    /// assert_eq!(event.get_normal()?.notes.len(), 1);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
     #[must_use]
     pub const fn with_notes(notes: Vec<Note>) -> Self {
@@ -188,17 +190,20 @@ impl Event {
         }
     }
     /// Returns a [`NormalEvent`] (aka the [`Event::Normal`] enumeration) if it is.
+    ///
+    /// # Safety
+    /// The safety depends on the caller.
     /// # Panics
     /// If `self` is not [`Event::Normal`].
     ///
     /// # Example
     /// ```
     /// # use noteplay::midi::Event;
-    /// let normal = Event::new().get_normal_unchecked();
+    /// let normal = unsafe { Event::new().get_normal_unchecked() };
     /// assert!(normal.notes.is_empty());
     /// ```
     #[must_use]
-    pub fn get_normal_unchecked(&self) -> NormalEvent {
+    pub unsafe fn get_normal_unchecked(&self) -> NormalEvent {
         self.get_normal().unwrap()
     }
 }
@@ -263,7 +268,8 @@ impl Midi {
     #[must_use]
     pub const fn new() -> Self {
         Self {
-            tempo: Tempo::new_unchecked(0.0),
+            // SAFETY: 0.0 is a valid tempo
+            tempo: unsafe { Tempo::new_unchecked(0.0) },
             events: vec![],
             meta: MidiMeta::new(),
         }
@@ -274,8 +280,9 @@ impl Midi {
     /// ```
     /// # use noteplay::core::Tempo;
     /// # use noteplay::midi::Midi;
-    /// let midi = Midi::with_tempo(Tempo::new_unchecked(120.0));
+    /// let midi = Midi::with_tempo(Tempo::new(120.0)?);
     /// assert_eq!(midi.tempo.get_tempo(), 120.0);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
     #[must_use]
     pub const fn with_tempo(tempo: Tempo) -> Self {
@@ -296,7 +303,8 @@ impl Midi {
     #[must_use]
     pub const fn with_events(events: Vec<Event>) -> Self {
         Self {
-            tempo: Tempo::new_unchecked(0.0),
+            // SAFETY: 0.0 is a valid tempo
+            tempo: unsafe { Tempo::new_unchecked(0.0) },
             events,
             meta: MidiMeta::new(),
         }
@@ -312,7 +320,8 @@ impl Midi {
     #[must_use]
     pub const fn with_meta(meta: MidiMeta) -> Self {
         Self {
-            tempo: Tempo::new_unchecked(0.0),
+            // SAFETY: 0.0 is a valid tempo
+            tempo: unsafe { Tempo::new_unchecked(0.0) },
             events: vec![],
             meta,
         }
@@ -326,14 +335,15 @@ impl Midi {
     /// # use noteplay::soundfont::Timbre;
     /// let midi = Midi {
     ///     events: vec![Event::Normal {
-    ///         notes: vec![(Frequency::new_unchecked(440.0), 1.0, Timbre::Default, 90)],
+    ///         notes: vec![(Frequency::new(440.0)?, 1.0, Timbre::Default, 90)],
     ///         delta_beat: 0.0,
     ///     }],
     ///     ..Midi::new()
     /// };
     /// let raised = midi.transposed(12);
-    /// let note = raised.events[0].get_normal_unchecked().notes[0].0.get_freq();
+    /// let note = raised.events[0].get_normal()?.notes[0].0.get_freq();
     /// assert!((note - 880.0).abs() < 0.001);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
     #[must_use]
     pub fn transposed(mut self, offset: i32) -> Self {
@@ -360,9 +370,10 @@ impl Midi {
     /// # use noteplay::midi::Midi;
     /// # use noteplay::core::Tempo;
     /// # use std::time::Duration;
-    /// let midi = Midi::with_tempo(Tempo::new_unchecked(60.0));
+    /// let midi = Midi::with_tempo(Tempo::new(60.0)?);
     /// let spb = midi.get_spb();
     /// assert_eq!(spb, Duration::from_secs_f32(1.0));
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
     #[must_use]
     pub fn get_spb(&self) -> Duration {
@@ -577,16 +588,20 @@ impl<'a> EventRaw<'a> {
         }
     }
     /// Returns a [`NormalEventRaw`] (aka the [`EventRaw::Normal`] enumeration) if it is.
+    /// # Safety
+    /// The safety depends on the caller.
     /// # Panics
     /// If `self` is not [`EventRaw::Normal`].
     ///
     /// # Example
     /// ```
     /// # use noteplay::midi::EventRaw;
-    /// assert!(EventRaw::new().get_normal_unchecked().notes.is_empty());
+    /// let e = EventRaw::new();
+    /// let ne = unsafe { e.get_normal_unchecked() };
+    /// assert!(ne.notes.is_empty());
     /// ```
     #[must_use]
-    pub fn get_normal_unchecked(&'a self) -> NormalEventRaw<'a> {
+    pub unsafe fn get_normal_unchecked(&'a self) -> NormalEventRaw<'a> {
         self.get_normal().unwrap()
     }
 
@@ -651,18 +666,22 @@ impl MidiRaw<'_> {
 
     /// Convert to a runtime type [`Midi`].
     ///
+    /// # Errors
+    ///
+    /// If `self.tempo` is not a valid number.
+    ///
     /// # Example
     /// ```
     /// # use noteplay::midi::MidiRaw;
-    /// assert!(MidiRaw::new().to_runtime().events.is_empty());
+    /// assert!(MidiRaw::new().to_runtime()?.events.is_empty());
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
-    #[must_use]
-    pub fn to_runtime(self) -> Midi {
-        Midi {
-            tempo: Tempo::new_unchecked(self.tempo),
+    pub fn to_runtime(self) -> Result<Midi, Error> {
+        Ok(Midi {
+            tempo: Tempo::new(self.tempo)?,
             events: self.events.iter().map(|er| er.to_runtime()).collect(),
             meta: self.meta,
-        }
+        })
     }
 }
 impl Default for MidiRaw<'_> {
@@ -671,19 +690,7 @@ impl Default for MidiRaw<'_> {
     }
 }
 
-/// Convert semi offset (A4 = 0) to frequency Hz.
-/// Runtime only, precise, uses standard library exp2.
-///
-/// # Example
-/// ```
-/// # use noteplay::prelude::semi2freq;
-/// # fn main() {
-/// assert_eq!(semi2freq(0).get_freq(), 440.0);
-/// # }
-/// ```
-pub fn semi2freq(semi: i32) -> Frequency {
-    Frequency::new_unchecked(440.0 * (semi as f32 / 12.0).exp2())
-}
+use crate::core::semi2freq;
 
 /// Bytes.
 pub type Bytes = Vec<u8>;

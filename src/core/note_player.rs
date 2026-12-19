@@ -54,7 +54,7 @@ impl NotePlayer {
     /// # use noteplay::core::NotePlayer;
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// let player = NotePlayer::new()?;
-    /// # Ok(())
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// # }
     /// ```
     pub fn new() -> Result<Self, Error> {
@@ -189,7 +189,7 @@ impl NotePlayer {
     /// let p = NotePlayer::new()?;
     /// let secs = Duration::from_secs_f32(0.5);
     /// // Play A4 for 0.5 seconds.
-    /// p.play_freq_async(Frequency::new_unchecked(440.0), secs, 90);
+    /// p.play_freq_async(Frequency::new(440.0)?, secs, 90);
     /// std::thread::sleep(secs);
     /// # Ok(())
     /// # }
@@ -221,7 +221,7 @@ impl NotePlayer {
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// let p = NotePlayer::new()?;
     /// // Play A4 for 0.5 seconds.
-    /// p.play_freq(Frequency::new_unchecked(440.0), Duration::from_secs_f32(0.5), 90);
+    /// p.play_freq(Frequency::new(440.0)?, Duration::from_secs_f32(0.5), 90);
     /// # Ok(())
     /// # }
     /// ```
@@ -288,7 +288,7 @@ impl NotePlayer {
     /// # use std::time::Duration;
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// let player = NotePlayer::new()?;
-    /// player.repeat_freq(Frequency::new_unchecked(440.0), Duration::from_millis(100), 2, 90);
+    /// player.repeat_freq(Frequency::new(440.0)?, Duration::from_millis(100), 2, 90);
     /// # Ok(())
     /// # }
     /// ```

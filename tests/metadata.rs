@@ -20,7 +20,7 @@ fn default_meta_contains_crate_metadata() {
 
 #[test]
 fn midi_builder_helpers_set_the_expected_fields() {
-    let tempo_only = Midi::with_tempo(Tempo::new_unchecked(90.0));
+    let tempo_only = Midi::with_tempo(unsafe { Tempo::new_unchecked(90.0) });
     assert_eq!(tempo_only.tempo.get_tempo(), 90.0);
     assert!(tempo_only.events.is_empty());
     assert!(tempo_only.meta.song_name.is_none());

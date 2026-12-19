@@ -307,6 +307,8 @@ pub fn convert_to_mid(midi: &Midi) -> Result<Vec<u8>, Error> {
 }
 
 #[cfg(test)]
+// SAFETY: these are unit tests and UBs may cause test failure.
+#[allow(clippy::undocumented_unsafe_blocks)]
 mod tests {
     use super::*;
     use crate::prelude::*;
@@ -319,7 +321,7 @@ mod tests {
             copyright: None,
         };
         let m = Midi {
-            tempo: Tempo::new_unchecked(120.0),
+            tempo: unsafe { Tempo::new_unchecked(120.0) },
             meta,
             events: Vec::new(),
         };
@@ -340,7 +342,7 @@ mod tests {
             copyright: Some(copyright),
         };
         let m = Midi {
-            tempo: Tempo::new_unchecked(60.0),
+            tempo: unsafe { Tempo::new_unchecked(60.0) },
             meta,
             events: Vec::new(),
         };
@@ -350,14 +352,14 @@ mod tests {
 
     #[test]
     fn test_single_note_creates_note_on_off() {
-        let freq = Frequency::new_unchecked(440.0);
+        let freq = unsafe { Frequency::new_unchecked(440.0) };
         let note = (freq, 1.0, Timbre::Accordion, 100);
         let evt = Event::Normal {
             notes: vec![note],
             delta_beat: 0.0,
         };
         let m = Midi {
-            tempo: Tempo::new_unchecked(120.0),
+            tempo: unsafe { Tempo::new_unchecked(120.0) },
             meta: MidiMeta {
                 song_name: None,
                 author: None,
@@ -372,10 +374,10 @@ mod tests {
     #[test]
     fn test_tempo_change_emits_tempo_meta_event() {
         let evt = Event::TempoChange {
-            tempo: Tempo::new_unchecked(180.0),
+            tempo: unsafe { Tempo::new_unchecked(180.0) },
         };
         let m = Midi {
-            tempo: Tempo::new_unchecked(120.0),
+            tempo: unsafe { Tempo::new_unchecked(120.0) },
             meta: MidiMeta {
                 song_name: None,
                 author: None,
@@ -389,14 +391,14 @@ mod tests {
 
     #[test]
     fn test_timbre_default_returns_error() {
-        let freq = Frequency::new_unchecked(440.0);
+        let freq = unsafe { Frequency::new_unchecked(440.0) };
         let note = (freq, 1.0, Timbre::Default, 100);
         let evt = Event::Normal {
             notes: vec![note],
             delta_beat: 0.0,
         };
         let m = Midi {
-            tempo: Tempo::new_unchecked(120.0),
+            tempo: unsafe { Tempo::new_unchecked(120.0) },
             meta: MidiMeta {
                 song_name: None,
                 author: None,
@@ -410,14 +412,14 @@ mod tests {
 
     #[test]
     fn test_zero_length_note_omits_note_off() {
-        let freq = Frequency::new_unchecked(440.0);
+        let freq = unsafe { Frequency::new_unchecked(440.0) };
         let note = (freq, 0.0, Timbre::Accordion, 100);
         let evt = Event::Normal {
             notes: vec![note],
             delta_beat: 0.0,
         };
         let m = Midi {
-            tempo: Tempo::new_unchecked(120.0),
+            tempo: unsafe { Tempo::new_unchecked(120.0) },
             meta: MidiMeta {
                 song_name: None,
                 author: None,

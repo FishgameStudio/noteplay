@@ -20,6 +20,8 @@ pub use types::{
 };
 
 #[cfg(test)]
+// SAFETY: these are unit tests and UBs may cause test failure.
+#[allow(clippy::undocumented_unsafe_blocks)]
 mod tests {
     use crate::core::types::{Frequency, Tempo};
     use crate::soundfont::Timbre;
@@ -72,7 +74,7 @@ mod tests {
     #[test]
     fn midi_with_mixed_events_round_trips_and_has_expected_binary_layout() {
         let midi = Midi {
-            tempo: Tempo::new_unchecked(123.5),
+            tempo: unsafe { Tempo::new_unchecked(123.5) },
             meta: MidiMeta {
                 song_name: None,
                 copyright: None,
@@ -85,13 +87,28 @@ mod tests {
                 },
                 Event::Normal {
                     notes: vec![
-                        (Frequency::new_unchecked(440.0), 0.25, Timbre::Default, 90),
-                        (Frequency::new_unchecked(261.625), 1.5, Timbre::Default, 90),
+                        (
+                            unsafe { Frequency::new_unchecked(440.0) },
+                            0.25,
+                            Timbre::Default,
+                            90,
+                        ),
+                        (
+                            unsafe { Frequency::new_unchecked(261.625) },
+                            1.5,
+                            Timbre::Default,
+                            90,
+                        ),
                     ],
                     delta_beat: 0.5,
                 },
                 Event::Normal {
-                    notes: vec![(Frequency::new_unchecked(880.0), 0.125, Timbre::Default, 90)],
+                    notes: vec![(
+                        unsafe { Frequency::new_unchecked(880.0) },
+                        0.125,
+                        Timbre::Default,
+                        90,
+                    )],
                     delta_beat: 2.0,
                 },
             ],
@@ -147,7 +164,7 @@ mod tests {
         let actual = deserialize(&bin).unwrap();
         assert_midi_eq(
             &Midi {
-                tempo: Tempo::new_unchecked(123.5),
+                tempo: unsafe { Tempo::new_unchecked(123.5) },
                 meta: MidiMeta {
                     song_name: None,
                     copyright: None,
@@ -160,13 +177,28 @@ mod tests {
                     },
                     Event::Normal {
                         notes: vec![
-                            (Frequency::new_unchecked(440.0), 0.25, Timbre::Default, 90),
-                            (Frequency::new_unchecked(261.625), 1.5, Timbre::Default, 90),
+                            (
+                                unsafe { Frequency::new_unchecked(440.0) },
+                                0.25,
+                                Timbre::Default,
+                                90,
+                            ),
+                            (
+                                unsafe { Frequency::new_unchecked(261.625) },
+                                1.5,
+                                Timbre::Default,
+                                90,
+                            ),
                         ],
                         delta_beat: 0.5,
                     },
                     Event::Normal {
-                        notes: vec![(Frequency::new_unchecked(880.0), 0.125, Timbre::Default, 90)],
+                        notes: vec![(
+                            unsafe { Frequency::new_unchecked(880.0) },
+                            0.125,
+                            Timbre::Default,
+                            90,
+                        )],
                         delta_beat: 2.0,
                     },
                 ],

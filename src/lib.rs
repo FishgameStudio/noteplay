@@ -13,7 +13,8 @@
     missing_debug_implementations,
     missing_unsafe_on_extern,
     unused_import_braces,
-    unused_qualifications
+    unused_qualifications,
+    clippy::undocumented_unsafe_blocks
 )]
 #![warn(
     clippy::float_cmp,
@@ -80,7 +81,7 @@
 //! fn main() -> Result<(), Box<dyn std::error::Error>> {
 //!     let mut np = NotePlayer::new()?;
 //!     np.set_soundfont_from_bytes(TIMGM6MB)?;
-//!     MidiPlayer::play(&SILENT_NIGHT.to_runtime(), &mut np);
+//!     MidiPlayer::play(&SILENT_NIGHT.to_runtime()?, &mut np);
 //!     Ok(())
 //! }
 //! ```

@@ -1,7 +1,7 @@
 use noteplay::prelude::*;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let bytes = serialize(&SILENT_NIGHT.to_runtime());
+    let bytes = serialize(&SILENT_NIGHT.to_runtime()?);
     fn print_hex(buf: &[u8]) {
         for chunk in buf.chunks(16) {
             for byte in chunk {

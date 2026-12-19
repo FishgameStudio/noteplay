@@ -15,6 +15,9 @@ use crate::core::types::{Frequency, Semitones};
 /// ```
 #[must_use]
 pub fn note2freq(note: &str) -> Frequency {
+    const MIN_TOTAL: i32 = -120;
+    const MAX_TOTAL: i32 = 120;
+
     let note = note.trim();
     let mut bytes = note.bytes();
     // base
@@ -69,7 +72,13 @@ pub fn note2freq(note: &str) -> Frequency {
     let n = semitone + alter;
     let total = n + (octave - 4) * 12 - 9; // semitone offset of the target note relative to A4.
 
-    Frequency::new_unchecked(440.0 * ((total as f32) / 12.0).exp2())
+    assert!(
+        (MIN_TOTAL..=MAX_TOTAL).contains(&total),
+        "Note out of supported range: offset = {total}, allowed [{MIN_TOTAL}, {MAX_TOTAL}]"
+    );
+
+    // SAFETY: After the above assertion, total must be MIN_TOTAL..=MAX_TOTAL.
+    unsafe { Frequency::new_unchecked(440.0 * ((total as f32) / 12.0).exp2()) }
 }
 
 /// Parse scientific pitch notation ("C4", "A#4", "Db5") into semitone offset (A4 = 0).
@@ -142,7 +151,10 @@ pub const fn note2semi(note: &str) -> Semitones {
 /// # }
 #[must_use]
 pub fn semi2freq(semi: Semitones) -> Frequency {
-    Frequency::new_unchecked(440.0 * (semi as f32 / 12.0).exp2())
+    // SAFETY: Semitone after `semi.clamp` must be -120..=120
+    // The computed frequency is finite and non-negative,
+    // satisfying Frequency::new_unchecked's precondition.
+    unsafe { Frequency::new_unchecked(440.0 * (semi.clamp(-120, 120) as f32 / 12.0).exp2()) }
 }
 
 /// Returns whether the note is valid.
