@@ -8,16 +8,13 @@ pub(crate) mod player;
 pub(crate) mod serializer;
 pub(crate) mod types;
 
-pub use deserializer::deserialize;
-pub use fixed_string::{FixedString, FixedStringParseError};
-pub use macros::{event, event_const, midi, midi_const, repeat, tempo_change, tempo_change_const};
-pub use play_handle::{NoteAction, PlayHandle, PlayState};
-pub use player::MidiPlayer;
-pub use serializer::serialize;
-pub use types::{
-    AUTHOR_LEN, COPYRIGHT_LEN, DEFAULT_META, Event, EventRaw, MAGIC, Midi, MidiMeta, MidiRaw,
-    NormalEvent, NormalEventRaw, Note, RawNote, SONG_NAME_LEN, VERSION,
-};
+pub use deserializer::*;
+pub use fixed_string::*;
+pub use macros::*;
+pub use play_handle::*;
+pub use player::*;
+pub use serializer::*;
+pub use types::*;
 
 #[cfg(test)]
 // SAFETY: these are unit tests and UBs may cause test failure.
