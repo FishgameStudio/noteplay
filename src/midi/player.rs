@@ -48,7 +48,7 @@ impl MidiPlayer {
     /// # Panics
     /// If some erroneous values occurred during the playback.
     ///
-    /// # Example
+    /// # Examples
     /// ```no_run
     /// # use noteplay::core::{NotePlayer, Tempo};
     /// # use noteplay::midi::{Midi, MidiPlayer};
@@ -125,7 +125,7 @@ impl MidiPlayer {
     /// # Panics
     /// If the Midi is invalid.
     ///
-    /// # Example
+    /// # Examples
     /// ```no_run
     /// # use noteplay::core::{NotePlayer, Tempo};
     /// # use noteplay::midi::{Midi, MidiPlayer};

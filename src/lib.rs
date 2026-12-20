@@ -125,7 +125,7 @@ pub mod utils;
 /// Use pattern matching to inspect variants, or [`source()`](std::error::Error::source)
 /// to access the underlying cause.
 ///
-/// # Example
+/// # Examples
 /// ```
 /// # use noteplay::{Error};
 /// # const fn do_something() -> Result<(), Error> {

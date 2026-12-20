@@ -85,7 +85,7 @@ impl Sched {
 /// - If timbre's program number exceeds GM range 0..=127.
 /// - If a value cannot be represented by the MIDI format (tempo or delta overflow).
 ///
-/// # Example
+/// # Examples
 /// ```should_panic
 /// # use noteplay::midi::Midi;
 /// # use noteplay::midi_convert::convert_to_mid;

@@ -29,7 +29,7 @@ pub struct NormalEvent {
 impl NormalEvent {
     /// Create a new [`NormalEvent`] object.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::midi::NormalEvent;
     /// let event = NormalEvent::new();
@@ -44,7 +44,7 @@ impl NormalEvent {
     }
     /// Create a new [`NormalEvent`] object with given `delta_beat`.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::midi::NormalEvent;
     /// let event = NormalEvent::with_delta_beat(0.5);
@@ -59,7 +59,7 @@ impl NormalEvent {
     }
     /// Create a new [`NormalEvent`] object with given `notes`.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::core::Frequency;
     /// # use noteplay::midi::NormalEvent;
@@ -80,7 +80,7 @@ impl NormalEvent {
     /// Returns an [`Event`] that is an [`Event::Normal`] enumeration.
     /// Consumes `self`.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::midi::NormalEvent;
     /// let event = NormalEvent::new().to_event();
@@ -122,7 +122,7 @@ pub enum Event {
 impl Event {
     /// Create a new [`Event`] object.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::midi::Event;
     /// assert!(Event::new().get_normal().is_ok());
@@ -136,7 +136,7 @@ impl Event {
     }
     /// Create a new [`Event`] object with given `delta_beat`.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::midi::Event;
     /// let event = Event::with_delta_beat(0.5).get_normal().unwrap();
@@ -151,7 +151,7 @@ impl Event {
     }
     /// Create a new [`Event`] object with given `notes`.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::core::Frequency;
     /// # use noteplay::midi::Event;
@@ -174,7 +174,7 @@ impl Event {
     /// # Errors
     /// If it is not a [`Event::Normal`] enumeration.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::midi::Event;
     /// assert!(Event::new().get_normal().is_ok());
@@ -196,7 +196,7 @@ impl Event {
     /// # Panics
     /// If `self` is not [`Event::Normal`].
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::midi::Event;
     /// let normal = unsafe { Event::new().get_normal_unchecked() };
@@ -226,7 +226,7 @@ pub struct MidiMeta {
 impl MidiMeta {
     /// Create a new [`MidiMeta`] object.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::midi::MidiMeta;
     /// let meta = MidiMeta::new();
@@ -260,7 +260,7 @@ pub struct Midi {
 impl Midi {
     /// Create a new [`Midi`] object.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::midi::Midi;
     /// assert!(Midi::new().events.is_empty());
@@ -276,7 +276,7 @@ impl Midi {
     }
     /// Create a new [`Midi`] object with given `tempo`.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::core::Tempo;
     /// # use noteplay::midi::Midi;
@@ -294,7 +294,7 @@ impl Midi {
     }
     /// Create a new [`Midi`] object with given `events`.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::midi::{Event, Midi};
     /// let midi = Midi::with_events(vec![Event::new()]);
@@ -311,7 +311,7 @@ impl Midi {
     }
     /// Create a new [`Midi`] object with given `meta`.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::midi::{Midi, MidiMeta};
     /// let midi = Midi::with_meta(MidiMeta::new());
@@ -328,7 +328,7 @@ impl Midi {
     }
     /// Transposition: take self, return a new sequence with all notes shifted by semitone offset.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::core::Frequency;
     /// # use noteplay::midi::{Event, Midi};
@@ -365,7 +365,7 @@ impl Midi {
         self
     }
     /// Get the SPB (seconds per beat) of the initial tempo.
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::midi::Midi;
     /// # use noteplay::core::Tempo;
@@ -391,7 +391,7 @@ impl Midi {
     /// # Errors
     /// If the validation didn't pass.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::midi::Midi;
     /// let uninitialized_midi = Midi::new();
@@ -447,6 +447,25 @@ impl Midi {
         }
         Ok(())
     }
+    /// Append a event to the queue.
+    /// # Panics
+    /// If the new capacity of the event queue exceeds [`isize::MAX`] bytes.
+    ///
+    /// # Time Complexity
+    /// Takes amortized *O*(1) time. If the queue's length would exceed its
+    /// capacity after the push, *O*(*capacity*) time is taken to copy the
+    /// queue's elements to a larger allocation.
+    ///
+    /// # Examples
+    /// ```
+    /// # use noteplay::midi::{Midi, Event};
+    /// let m = Midi::new();
+    /// let e = Event::new();
+    /// m.add_event(e);
+    /// ```
+    pub fn add_event(&mut self, event: Event) {
+        self.events.push(event);
+    }
 }
 impl Default for Midi {
     fn default() -> Self {
@@ -465,7 +484,7 @@ pub struct NormalEventRaw<'a> {
 impl<'a> NormalEventRaw<'a> {
     /// Create a new [`EventRaw`] object.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::midi::NormalEventRaw;
     /// assert!(NormalEventRaw::new().notes.is_empty());
@@ -479,7 +498,7 @@ impl<'a> NormalEventRaw<'a> {
     }
     /// Convert to a runtime type [`NormalEvent`].
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::midi::NormalEventRaw;
     /// assert!(NormalEventRaw::new().to_runtime().notes.is_empty());
@@ -500,7 +519,7 @@ impl<'a> NormalEventRaw<'a> {
     /// Returns an [`EventRaw`] that is an [`EventRaw::Normal`] enumeration.
     /// Consumes `self`.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::midi::NormalEventRaw;
     /// assert!(NormalEventRaw::new().to_event().get_normal().is_ok());
@@ -542,7 +561,7 @@ pub enum EventRaw<'a> {
 impl<'a> EventRaw<'a> {
     /// Create a new [`EventRaw`] object.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::midi::EventRaw;
     /// assert!(EventRaw::new().get_normal().is_ok());
@@ -555,7 +574,7 @@ impl<'a> EventRaw<'a> {
         }
     }
     /// Create a new [`EventRaw`] object with specified `delta_beat`.
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::midi::EventRaw;
     /// let e = EventRaw::with_delta_beat(1.0);
@@ -572,7 +591,7 @@ impl<'a> EventRaw<'a> {
     /// or returns an [`Err`] value if not.
     /// # Errors
     /// If it is not a [`EventRaw::Normal`] enumeration.
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::midi::EventRaw;
     /// assert!(EventRaw::new().get_normal().is_ok());
@@ -593,7 +612,7 @@ impl<'a> EventRaw<'a> {
     /// # Panics
     /// If `self` is not [`EventRaw::Normal`].
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::midi::EventRaw;
     /// let e = EventRaw::new();
@@ -607,7 +626,7 @@ impl<'a> EventRaw<'a> {
 
     /// Convert to a runtime type [`Event`].
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::midi::EventRaw;
     /// assert!(EventRaw::new().to_runtime().get_normal().is_ok());
@@ -650,7 +669,7 @@ pub struct MidiRaw<'a> {
 impl MidiRaw<'_> {
     /// Create a new [`MidiRaw`] object.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::midi::MidiRaw;
     /// assert!(MidiRaw::new().events.is_empty());
@@ -670,7 +689,7 @@ impl MidiRaw<'_> {
     ///
     /// If `self.tempo` is not a valid number.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::midi::MidiRaw;
     /// assert!(MidiRaw::new().to_runtime()?.events.is_empty());

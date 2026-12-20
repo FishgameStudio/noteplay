@@ -7,7 +7,7 @@ use crate::midi::{
 
 /// Serialize a [`Midi`] structure to binary.
 ///
-/// # Example
+/// # Examples
 /// ```
 /// # use noteplay::midi::{serialize, Midi, MAGIC};
 /// let bytes = serialize(&Midi::new());

@@ -257,7 +257,7 @@ where
 /// Merge two midis as one midi, the audio tracks will be stacked.
 /// # Errors
 /// If the tempo or meta is not same.
-/// # Example
+/// # Examples
 /// ```
 /// # use noteplay::prelude::{merge_two_midi, Midi};
 /// # fn main() {

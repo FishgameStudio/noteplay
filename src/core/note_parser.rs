@@ -6,7 +6,7 @@ use crate::core::types::{Frequency, Semitones};
 /// # Panics
 /// If the format of the note is invalid.
 ///
-/// # Example
+/// # Examples
 /// ```
 /// # use noteplay::core::note2freq;
 /// # fn main() {
@@ -87,7 +87,7 @@ pub fn note2freq(note: &str) -> Frequency {
 /// # Panics
 /// Invalid byte format, unknown base note, bad octave digit.
 ///
-/// # Example
+/// # Examples
 /// ```
 /// # use noteplay::core::note2semi;
 /// # fn main() {
@@ -143,7 +143,7 @@ pub const fn note2semi(note: &str) -> Semitones {
 
 /// Runtime: convert semi offset(A4=0) to exact frequency Hz
 ///
-/// # Example
+/// # Examples
 /// ```
 /// # use noteplay::core::semi2freq;
 /// # fn main() {
@@ -158,7 +158,7 @@ pub fn semi2freq(semi: Semitones) -> Frequency {
 }
 
 /// Returns whether the note is valid.
-/// # Example
+/// # Examples
 /// ```
 /// # use noteplay::core::is_valid_note;
 /// # fn main() {

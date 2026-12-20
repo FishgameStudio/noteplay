@@ -294,7 +294,7 @@ impl PlayHandle {
     /// # Panics
     /// Panics if the inner mutex is poisoned.
     ///
-    /// # Example
+    /// # Examples
     /// ```no_run
     /// # use noteplay::midi::PlayHandle;
     /// # use noteplay::midi::Midi;
@@ -365,7 +365,7 @@ impl PlayHandle {
     /// # Panics
     /// Panics if the inner mutex is poisoned.
     ///
-    /// # Example
+    /// # Examples
     /// ```no_run
     /// # use noteplay::midi::PlayHandle;
     /// # use noteplay::midi::Midi;
@@ -384,7 +384,7 @@ impl PlayHandle {
     /// # Panics
     /// Panics if the inner mutex is poisoned.
     ///
-    /// # Example
+    /// # Examples
     /// ```no_run
     /// # use noteplay::midi::PlayHandle;
     /// # use noteplay::midi::Midi;
@@ -403,7 +403,7 @@ impl PlayHandle {
     /// # Panics
     /// Panics if the inner mutex is poisoned.
     ///
-    /// # Example
+    /// # Examples
     /// ```no_run
     /// # use noteplay::midi::PlayHandle;
     /// # use noteplay::midi::Midi;
@@ -423,7 +423,7 @@ impl PlayHandle {
     /// # Panics
     /// Panics if the inner mutex is poisoned.
     ///
-    /// # Example
+    /// # Examples
     /// ```no_run
     /// # use noteplay::midi::PlayHandle;
     /// # use noteplay::midi::Midi;
@@ -447,7 +447,7 @@ impl PlayHandle {
     /// # Panics
     /// Panics if the inner mutex is poisoned.
     ///
-    /// # Example
+    /// # Examples
     /// ```no_run
     /// # use noteplay::midi::PlayHandle;
     /// # use noteplay::midi::Midi;
@@ -477,7 +477,7 @@ impl PlayHandle {
     /// # Panics
     /// Panics if the inner mutex is poisoned.
     ///
-    /// # Example
+    /// # Examples
     /// ```no_run
     /// # use noteplay::midi::PlayHandle;
     /// # use noteplay::midi::Midi;
@@ -503,7 +503,7 @@ impl PlayHandle {
     /// # Panics
     /// Panics if the inner mutex is poisoned.
     ///
-    /// # Example
+    /// # Examples
     /// ```no_run
     /// # use noteplay::midi::PlayHandle;
     /// # use noteplay::midi::Midi;
@@ -528,7 +528,7 @@ impl PlayHandle {
     /// # Panics
     /// Panics if the inner mutex is poisoned.
     ///
-    /// # Example
+    /// # Examples
     /// ```no_run
     /// # use noteplay::midi::PlayHandle;
     /// # use noteplay::midi::Midi;
@@ -566,7 +566,7 @@ impl PlayHandle {
     /// # Panics
     /// Panics if the inner mutex is poisoned.
     ///
-    /// # Example
+    /// # Examples
     /// ```no_run
     /// # use noteplay::midi::PlayHandle;
     /// # use noteplay::midi::Midi;
@@ -587,7 +587,7 @@ impl PlayHandle {
     /// # Panics
     /// Panics if the inner mutex is poisoned.
     ///
-    /// # Example
+    /// # Examples
     /// ```no_run
     /// # use noteplay::midi::PlayHandle;
     /// # use noteplay::midi::Midi;
@@ -610,7 +610,7 @@ impl PlayHandle {
     /// # Panics
     /// Panics if the inner mutex is poisoned.
     ///
-    /// # Example
+    /// # Examples
     /// ```no_run
     /// # use noteplay::midi::PlayHandle;
     /// # use noteplay::midi::Midi;
@@ -637,7 +637,7 @@ impl PlayHandle {
     /// # Panics
     /// Panics if the inner mutex is poisoned.
     ///
-    /// # Example
+    /// # Examples
     /// ```no_run
     /// # use noteplay::midi::PlayHandle;
     /// # use noteplay::midi::Midi;

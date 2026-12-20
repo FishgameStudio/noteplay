@@ -17,7 +17,7 @@ impl Frequency {
     /// This function returns an [`Err`] value if the `freq`
     /// isn't finite or is less than 0.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::core::Frequency;
     /// let frequency = Frequency::new(440.0).unwrap();
@@ -37,7 +37,7 @@ impl Frequency {
     /// The safety depends on the caller. `freq` must be finite and non-negative.
     /// Passing an invalid value may produce unspecified behavior in downstream audio logic.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::core::Frequency;
     /// let frequency = unsafe { Frequency::new_unchecked(440.0) };
@@ -50,7 +50,7 @@ impl Frequency {
 
     /// Get the frequency.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::core::Frequency;
     /// let frequency = unsafe { Frequency::new_unchecked(440.0) };
@@ -66,7 +66,7 @@ impl Frequency {
     /// # Errors
     /// If the frequency is not finite or is negative.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::core::Frequency;
     /// let mut frequency = unsafe { Frequency::new_unchecked(440.0) };
@@ -88,7 +88,7 @@ impl Frequency {
     /// The safety depends on the caller. `freq` must be finite and non-negative.
     /// Passing an invalid value may produce unspecified behavior in downstream audio logic.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::core::Frequency;
     /// let mut frequency = unsafe { Frequency::new_unchecked(440.0) };
@@ -113,7 +113,7 @@ impl Tempo {
     /// This function returns an [`Err`] value if the `tempo`
     /// isn't finite or is less than 0.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::core::Tempo;
     /// let tempo = Tempo::new(120.0).unwrap();
@@ -133,7 +133,7 @@ impl Tempo {
     /// The safety depends on the caller. `tempo` must be finite and non-negative.
     /// Passing an invalid value may produce unspecified behavior in timing calculations.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::core::Tempo;
     /// let tempo = unsafe { Tempo::new_unchecked(120.0) };
@@ -146,7 +146,7 @@ impl Tempo {
 
     /// Get the tempo.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::core::Tempo;
     /// let tempo = unsafe { Tempo::new_unchecked(120.0) };
@@ -162,7 +162,7 @@ impl Tempo {
     /// # Errors
     /// If the tempo is invalid.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::core::Tempo;
     /// let mut tempo = unsafe { Tempo::new_unchecked(120.0) };
@@ -184,7 +184,7 @@ impl Tempo {
     /// The safety depends on the caller. `tempo` must be finite and non-negative.
     /// Passing an invalid value may produce unspecified behavior in timing calculations.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::core::Tempo;
     /// let mut tempo = unsafe { Tempo::new_unchecked(120.0) };
@@ -197,7 +197,7 @@ impl Tempo {
 
     /// Get the SPB (seconds per beat).
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::core::Tempo;
     /// # use std::time::Duration;

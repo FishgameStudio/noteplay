@@ -3,7 +3,7 @@
 /// Create a new [`Event`](crate::midi::Event) object with the [`event`] macro.
 ///
 /// You *cannot* call this macro inside a const block.
-/// # Example
+/// # Examples
 /// ```
 /// # use noteplay::midi::event;
 /// # fn main() {
@@ -62,7 +62,7 @@ macro_rules! event {
 /// Depends on the caller, the tempo must be valid to
 /// [`Tempo::new_unchecked`](crate::core::Tempo::new_unchecked).
 ///
-/// # Example
+/// # Examples
 /// ```
 /// # use noteplay::midi::{tempo_change, midi};
 /// # fn main() {
@@ -91,7 +91,7 @@ macro_rules! tempo_change {
 /// Depends on the caller, the tempo must be valid to
 /// [`Tempo::new_unchecked`](crate::core::Tempo::new_unchecked).
 ///
-/// # Example
+/// # Examples
 /// ```
 /// # use noteplay::midi::{tempo_change_const, midi_const};
 /// # fn main() {
@@ -122,7 +122,7 @@ macro_rules! tempo_change_const {
 /// Safety depends on the caller. The tempo must be valid to
 /// [`Frequency::new_unchecked`](crate::core::Frequency::new_unchecked).
 ///
-/// # Example
+/// # Examples
 /// ```
 /// # use noteplay::midi::{midi, event};
 /// # fn main() {
@@ -194,7 +194,7 @@ macro_rules! midi {
 ///
 /// You can **certainly call** this macro inside a const block.
 ///
-/// # Example
+/// # Examples
 /// ```
 /// # use noteplay::midi::event_const;
 /// # fn main() {
@@ -247,7 +247,7 @@ macro_rules! event_const {
 ///
 /// You can **certainly call** this macro inside a const block.
 ///
-/// # Example
+/// # Examples
 /// ```
 /// # use noteplay::midi::{midi_const, event_const};
 /// # fn main() {
@@ -307,7 +307,7 @@ macro_rules! midi_const {
 }
 
 /// Repeat an [`Event`](crate::midi::Event) object or an [`EventRaw`](crate::midi::EventRaw) object.
-/// # Example
+/// # Examples
 /// ```
 /// # use noteplay::midi::{event, repeat};
 /// # fn main() {

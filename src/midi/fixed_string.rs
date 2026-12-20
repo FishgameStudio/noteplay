@@ -23,7 +23,7 @@ impl<const N: usize> FixedString<N> {
     ///
     /// The `buf` field will automatically fill to `['\0'; N]`.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::midi::FixedString;
     /// # fn main() {
@@ -37,7 +37,7 @@ impl<const N: usize> FixedString<N> {
 
     /// Get the length of the buffer.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::midi::FixedString;
     /// # fn main() {
@@ -51,7 +51,7 @@ impl<const N: usize> FixedString<N> {
     }
     /// Returns if the `FixedString` is empty.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::midi::FixedString;
     /// assert!(FixedString::<0>::new().is_empty());
@@ -64,7 +64,7 @@ impl<const N: usize> FixedString<N> {
 
     /// Write the buffer, auto pad trailing '\0', truncate if too long.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::midi::FixedString;
     /// # fn main() {
@@ -87,7 +87,7 @@ impl<const N: usize> FixedString<N> {
 
     /// Convert to UTF-8 char stream.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::midi::FixedString;
     /// # fn main() {
@@ -114,7 +114,7 @@ impl<const N: usize> FixedString<N> {
     }
     /// Conervt to `[u32; N]`.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::midi::FixedString;
     /// # fn main() {
@@ -130,7 +130,7 @@ impl<const N: usize> FixedString<N> {
     /// Returns the memory representation of this char array
     /// as a byte array in little-endian byte order.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::midi::FixedString;
     /// let value = "A".parse::<FixedString<1>>().unwrap();
@@ -148,7 +148,7 @@ impl<const N: usize> FixedString<N> {
     /// # Errors
     /// If the length of the buffer wasn't `N` times 4.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::midi::FixedString;
     /// let value = FixedString::<1>::from_le_bytes(&[65, 0, 0, 0]).unwrap();
@@ -172,7 +172,7 @@ impl<const N: usize> FixedString<N> {
     }
     /// Returns if the `buf` field is all null (`'\0'`).
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::midi::FixedString;
     /// assert!(FixedString::<2>::new().is_all_null());
@@ -184,7 +184,7 @@ impl<const N: usize> FixedString<N> {
     }
     /// Remove trailing null ('\0').
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::midi::FixedString;
     /// let value = FixedString::<3>::from_str_const("A");
@@ -199,7 +199,7 @@ impl<const N: usize> FixedString<N> {
     /// Const version: convert &str to `FixedString`, truncate / pad '\0'.
     /// Works in const context.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::midi::FixedString;
     /// const TITLE: FixedString<5> = FixedString::from_str_const("Title");

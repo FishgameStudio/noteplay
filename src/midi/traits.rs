@@ -6,7 +6,7 @@ use crate::midi::Note;
 pub trait NoteToMidiKey {
     /// Provides a conversion of frequency to midi key.
     /// This implementation must provide
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::prelude::{Note, Frequency, Timbre, NoteToMidiKey};
     /// let note = (Frequency::new(440.0).unwrap(), 1.0, Timbre::Default, 100);

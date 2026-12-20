@@ -14,7 +14,7 @@ use std::time::Duration;
 
 /// Addition for a [`Duration`] and a [`f32`].
 ///
-/// # Example
+/// # Examples
 /// ```no_run
 /// # use std::time::Duration;
 /// # fn main() {
@@ -49,7 +49,7 @@ impl NotePlayer {
     /// # Errors
     /// If failed to open the default sink.
     ///
-    /// # Example
+    /// # Examples
     /// ```no_run
     /// # use noteplay::core::NotePlayer;
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -90,7 +90,7 @@ impl NotePlayer {
     /// # Errors
     /// - If the format of the input is invalid.
     /// - If failed to open the default sink.
-    /// # Example
+    /// # Examples
     /// ```should_panic
     /// # use noteplay::core::NotePlayer;
     /// # let some_valid_bytes = &[];
@@ -106,7 +106,7 @@ impl NotePlayer {
     /// Get the timbre.
     #[must_use]
     ///
-    /// # Example
+    /// # Examples
     /// ```no_run
     /// # use noteplay::core::NotePlayer;
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -121,7 +121,7 @@ impl NotePlayer {
 
     /// Set the timbre.
     ///
-    /// # Example
+    /// # Examples
     /// ```no_run
     /// # use noteplay::core::NotePlayer;
     /// # use noteplay::soundfont::Timbre;
@@ -139,7 +139,7 @@ impl NotePlayer {
     /// # Errors
     /// If the file isn't a valid sf2 file.
     ///
-    /// # Example
+    /// # Examples
     /// ```no_run
     /// # use noteplay::core::NotePlayer;
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -181,7 +181,7 @@ impl NotePlayer {
     /// # Panics
     /// - If the frequency is not greater than 0.
     /// - If the timbre is not [`Timbre::Default`] but no soundfont has been loaded.
-    /// # Example
+    /// # Examples
     /// ```no_run
     /// # use noteplay::core::{NotePlayer, Frequency};
     /// # use std::time::Duration;
@@ -214,7 +214,7 @@ impl NotePlayer {
     /// # Panics
     /// - If the frequency is not greater than 0.
     /// - If the timbre is not [`Timbre::Default`] but no soundfont has been loaded.
-    /// # Example
+    /// # Examples
     /// ```no_run
     /// # use noteplay::core::{NotePlayer, Frequency};
     /// # use std::time::Duration;
@@ -237,7 +237,7 @@ impl NotePlayer {
     /// - If the note is lower than C0.
     /// - If the timbre is not [`Timbre::Default`] but no soundfont has been loaded.
     ///
-    /// # Example
+    /// # Examples
     /// ```no_run
     /// # use noteplay::core::NotePlayer;
     /// # use std::time::Duration;
@@ -261,7 +261,7 @@ impl NotePlayer {
     /// - If the note is lower than C0.
     /// - If the timbre is not [`Timbre::Default`] but no soundfont has been loaded.
     ///
-    /// # Example
+    /// # Examples
     /// ```no_run
     /// # use noteplay::core::NotePlayer;
     /// # use std::time::Duration;
@@ -282,7 +282,7 @@ impl NotePlayer {
     /// - If the frequency is not greater than 0.
     /// - If the timbre is not [`Timbre::Default`] but no soundfont has been loaded.
     ///
-    /// # Example
+    /// # Examples
     /// ```no_run
     /// # use noteplay::core::{Frequency, NotePlayer};
     /// # use std::time::Duration;
@@ -304,7 +304,7 @@ impl NotePlayer {
     /// - If the frequency is not greater than 0.
     /// - If the timbre is not [`Timbre::Default`] but no soundfont has been loaded.
     ///
-    /// # Example
+    /// # Examples
     /// ```no_run
     /// # use noteplay::core::NotePlayer;
     /// # use std::time::Duration;
@@ -322,7 +322,7 @@ impl NotePlayer {
 
     /// Wait for seconds.
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::core::NotePlayer;
     /// # use std::time::Duration;

@@ -14,7 +14,7 @@ use std::io::{Cursor, Read};
 /// # Errors
 /// If the format is invalid.
 ///
-/// # Example
+/// # Examples
 /// ```
 /// # use noteplay::midi::deserialize;
 /// # fn main() {

@@ -165,7 +165,7 @@ pub enum Timbre {
 impl Timbre {
     /// Convert to program number, [`None`] if it is [`Timbre::Default`](Self::Default).
     ///
-    /// # Example
+    /// # Examples
     /// ```
     /// # use noteplay::soundfont::Timbre;
     /// assert_eq!(Timbre::Default.to_program(), None);
