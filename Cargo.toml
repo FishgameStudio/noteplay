@@ -55,6 +55,11 @@ name = "midi_convert"
 path = "examples/midi_convert.rs"
 required-features = ["songs", "midi-convert"]
 
+[[example]]
+name = "play_handle"
+path = "examples/play_handle.rs"
+required-features = ["songs", "sf2"]
+
 [dependencies]
 num_enum = "0.7.6"
 rodio = "0.23.0"
