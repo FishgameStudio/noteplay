@@ -660,7 +660,7 @@ impl PlayHandle {
     /// # use noteplay::prelude::*;
     /// # let my_midi = Midi::default();
     /// # let sf = &[0u8; 0];
-    /// let player = PlayHandle::new(my_midi, sf).unwrap();
+    /// let player = PlayHandle::new(&my_midi, sf).unwrap();
     /// let state = player.state(); // Stopped
     /// ```
     #[must_use]
