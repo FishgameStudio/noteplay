@@ -270,16 +270,11 @@ impl Source for MidiSource {
 ///
 /// Unlike a bare scheduler, this type owns the `SoundFont` synthesizer and the
 /// audio output device. Dropping the handle stops playback.
+#[derive(Debug)]
 pub struct PlayHandle {
     inner: Arc<Mutex<Inner>>,
     /// Keeps the OS audio stream alive; dropping it ends playback.
     _device: MixerDeviceSink,
-}
-
-impl std::fmt::Debug for PlayHandle {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("PlayHandle").finish_non_exhaustive()
-    }
 }
 
 impl PlayHandle {
@@ -342,7 +337,8 @@ impl PlayHandle {
 
         let inner = Arc::new(Mutex::new(inner));
 
-        let device = DeviceSinkBuilder::open_default_sink()?;
+        let mut device = DeviceSinkBuilder::open_default_sink()?;
+        device.log_on_drop(false);
 
         device.mixer().add(MidiSource {
             inner: Arc::clone(&inner),
@@ -655,6 +651,22 @@ impl PlayHandle {
         let mut actions = Vec::new();
         guard.advance_timeline(dt_sec, &mut actions);
         actions
+    }
+    /// Get the state enumeration.
+    /// # Panics
+    /// Panics if the inner mutex is poisoned.
+    /// # Example
+    /// ```no_run
+    /// # use noteplay::prelude::*;
+    /// # let my_midi = Midi::default();
+    /// # let sf = &[0u8; 0];
+    /// let player = PlayHandle::new(my_midi, sf).unwrap();
+    /// let state = player.state(); // Stopped
+    /// ```
+    #[must_use]
+    pub fn state(&self) -> PlayState {
+        let guard = self.inner.lock().unwrap();
+        guard.state
     }
 }
 
