@@ -657,3 +657,10 @@ impl PlayHandle {
         actions
     }
 }
+
+#[cfg(test)]
+// SAFETY: these are unit tests and UBs may cause test failure.
+#[allow(clippy::undocumented_unsafe_blocks)]
+mod tests {
+    // todo: unit tests
+}

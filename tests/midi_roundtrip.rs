@@ -15,7 +15,7 @@ fn midi_serialize_deserialize_roundtrip() {
         },
         events: vec![Event::Normal {
             delta_beat: 0.0,
-            notes: vec![(
+            notes: vec![Note(
                 unsafe { Frequency::new_unchecked(440.0) },
                 0.5,
                 Timbre::Default,

@@ -133,7 +133,7 @@ pub fn deserialize(bin: &Bytes) -> Result<Midi, Error> {
                         error(&format!("Invalid velocity: {velocity}"))?;
                     }
 
-                    notes.push((Frequency::new(freq)?, dur, timbre, velocity));
+                    notes.push(Note(Frequency::new(freq)?, dur, timbre, velocity));
                 }
                 events.push(Event::Normal { notes, delta_beat });
             }

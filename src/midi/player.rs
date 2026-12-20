@@ -2,6 +2,7 @@
 use crate::Error;
 use crate::core::Frequency;
 use crate::core::note_player::NotePlayer;
+use crate::midi::Note;
 use crate::midi::types::{Event, Midi};
 use std::time::Duration;
 
@@ -19,7 +20,7 @@ fn remaining_playback_beats(events: &[Event]) -> f32 {
         match event {
             Event::Normal { notes, delta_beat } => {
                 elapsed_beats += delta_beat;
-                for (_, duration, _, _) in notes {
+                for Note(_, duration, _, _) in notes {
                     let end = elapsed_beats + articulated_duration_beats(*duration);
                     latest_note_end = latest_note_end.max(end);
                 }
@@ -84,7 +85,7 @@ impl MidiPlayer {
                     let wait_sec = Duration::from_secs_f32(delta_beat * sec_per_beat);
                     NotePlayer::rest(wait_sec);
 
-                    for (freq, dur_beat, timbre, velocity) in notes {
+                    for Note(freq, dur_beat, timbre, velocity) in notes {
                         // duration
                         let dur_sec = Duration::from_secs_f32(
                             articulated_duration_beats(*dur_beat) * sec_per_beat,
@@ -148,6 +149,7 @@ impl MidiPlayer {
 #[allow(clippy::undocumented_unsafe_blocks)]
 mod tests {
     use super::{articulated_duration_beats, remaining_playback_beats};
+    use crate::prelude::*;
     use crate::{core::Frequency, midi::types::Event, soundfont::Timbre};
 
     #[test]
@@ -160,7 +162,7 @@ mod tests {
     fn playback_wait_includes_notes_that_outlast_later_events() {
         let events = [
             Event::Normal {
-                notes: vec![(
+                notes: vec![Note(
                     unsafe { Frequency::new_unchecked(440.0) },
                     4.0,
                     Timbre::Default,
@@ -169,7 +171,7 @@ mod tests {
                 delta_beat: 0.0,
             },
             Event::Normal {
-                notes: vec![(
+                notes: vec![Note(
                     unsafe { Frequency::new_unchecked(880.0) },
                     0.5,
                     Timbre::Default,

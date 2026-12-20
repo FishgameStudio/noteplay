@@ -11,7 +11,8 @@ use crate::{
 };
 
 /// Runtime note: (frequency Hz, duration beat, Timbre, velocity).
-pub type Note = (Frequency, f32, Timbre, i32);
+#[derive(Debug, PartialEq, Clone, Copy)]
+pub struct Note(pub Frequency, pub f32, pub Timbre, pub i32);
 
 /// Const-static raw note: (semi offset, duration beat, Timbre, velocity).
 /// A4 = 0. Convert to [`Note`] at runtime with semi2freq.
@@ -62,10 +63,10 @@ impl NormalEvent {
     /// # Examples
     /// ```
     /// # use noteplay::core::Frequency;
-    /// # use noteplay::midi::NormalEvent;
+    /// # use noteplay::midi::{NormalEvent,Note};
     /// # use noteplay::soundfont::Timbre;
     /// let event = NormalEvent::with_notes(vec![
-    ///     (Frequency::new(440.0)?, 1.0, Timbre::Default, 90)
+    ///     Note(Frequency::new(440.0)?, 1.0, Timbre::Default, 90)
     /// ]);
     /// assert_eq!(event.notes.len(), 1);
     /// # Ok::<(), Box<dyn std::error::Error>>(())
@@ -156,8 +157,9 @@ impl Event {
     /// # use noteplay::core::Frequency;
     /// # use noteplay::midi::Event;
     /// # use noteplay::soundfont::Timbre;
+    /// # use noteplay::prelude::Note;
     /// let event = Event::with_notes(vec![
-    ///     (Frequency::new(440.0)?, 1.0, Timbre::Default, 90)
+    ///     Note(Frequency::new(440.0)?, 1.0, Timbre::Default, 90)
     /// ]);
     /// assert_eq!(event.get_normal()?.notes.len(), 1);
     /// # Ok::<(), Box<dyn std::error::Error>>(())
@@ -331,11 +333,11 @@ impl Midi {
     /// # Examples
     /// ```
     /// # use noteplay::core::Frequency;
-    /// # use noteplay::midi::{Event, Midi};
+    /// # use noteplay::midi::{Event, Midi, Note};
     /// # use noteplay::soundfont::Timbre;
     /// let midi = Midi {
     ///     events: vec![Event::Normal {
-    ///         notes: vec![(Frequency::new(440.0)?, 1.0, Timbre::Default, 90)],
+    ///         notes: vec![Note(Frequency::new(440.0)?, 1.0, Timbre::Default, 90)],
     ///         delta_beat: 0.0,
     ///     }],
     ///     ..Midi::new()
@@ -424,7 +426,7 @@ impl Midi {
                         delta_beat.is_finite() && *delta_beat >= 0.0,
                         &format!("Delta beat is invalid: event at index {idx} is invalid"),
                     )?;
-                    for (_, duration, _, velocity) in notes {
+                    for Note(_, duration, _, velocity) in notes {
                         assert(
                             duration.is_finite() && *duration >= 0.0,
                             "Note duration is invalid",
@@ -459,7 +461,7 @@ impl Midi {
     /// # Examples
     /// ```
     /// # use noteplay::midi::{Midi, Event};
-    /// let m = Midi::new();
+    /// let mut m = Midi::new();
     /// let e = Event::new();
     /// m.add_event(e);
     /// ```
@@ -508,7 +510,9 @@ impl<'a> NormalEventRaw<'a> {
         let notes: Vec<Note> = self
             .notes
             .iter()
-            .map(|&RawNote(semi, dur, timbre, velocity)| (semi2freq(semi), dur, timbre, velocity))
+            .map(|&RawNote(semi, dur, timbre, velocity)| {
+                Note(semi2freq(semi), dur, timbre, velocity)
+            })
             .collect();
         NormalEvent {
             notes,
@@ -637,7 +641,7 @@ impl<'a> EventRaw<'a> {
             let notes: Vec<Note> = notes
                 .iter()
                 .map(|&RawNote(semi, dur, timbre, velocity)| {
-                    (semi2freq(semi), dur, timbre, velocity)
+                    Note(semi2freq(semi), dur, timbre, velocity)
                 })
                 .collect();
             Event::Normal { notes, delta_beat }

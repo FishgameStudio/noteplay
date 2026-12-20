@@ -216,7 +216,7 @@ pub fn parse_chord(
     for off in tones {
         let t = (root_semi + off) as f32 / 12.0;
         let f = 440.0 * t.exp2();
-        out.push((Frequency::new(f)?, dur_beat, timbre, velocity));
+        out.push(Note(Frequency::new(f)?, dur_beat, timbre, velocity));
     }
 
     Ok(Event::with_notes(out))

@@ -2,7 +2,7 @@
 #![cfg(feature = "midi-convert")]
 
 use crate::Error;
-use crate::midi::{Event, Midi};
+use crate::midi::{Event, Midi, Note};
 use crate::soundfont::types::{Timbre, freq_to_midi};
 use std::collections::HashMap;
 
@@ -143,7 +143,7 @@ pub fn convert_to_mid(midi: &Midi) -> Result<Vec<u8>, Error> {
                 now_beat += *delta_beat;
                 let on_tick = beat_to_tick(now_beat);
 
-                for (freq, duration_beat, timbre, velocity) in notes {
+                for Note(freq, duration_beat, timbre, velocity) in notes {
                     let Some(program_u32) = timbre.to_program() else {
                         error("`Timbre::Default` has no General MIDI instrument mapping")?;
                     };
@@ -353,7 +353,7 @@ mod tests {
     #[test]
     fn test_single_note_creates_note_on_off() {
         let freq = unsafe { Frequency::new_unchecked(440.0) };
-        let note = (freq, 1.0, Timbre::Accordion, 100);
+        let note = Note(freq, 1.0, Timbre::Accordion, 100);
         let evt = Event::Normal {
             notes: vec![note],
             delta_beat: 0.0,
@@ -392,7 +392,7 @@ mod tests {
     #[test]
     fn test_timbre_default_returns_error() {
         let freq = unsafe { Frequency::new_unchecked(440.0) };
-        let note = (freq, 1.0, Timbre::Default, 100);
+        let note = Note(freq, 1.0, Timbre::Default, 100);
         let evt = Event::Normal {
             notes: vec![note],
             delta_beat: 0.0,
@@ -413,7 +413,7 @@ mod tests {
     #[test]
     fn test_zero_length_note_omits_note_off() {
         let freq = unsafe { Frequency::new_unchecked(440.0) };
-        let note = (freq, 0.0, Timbre::Accordion, 100);
+        let note = Note(freq, 0.0, Timbre::Accordion, 100);
         let evt = Event::Normal {
             notes: vec![note],
             delta_beat: 0.0,

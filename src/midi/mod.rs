@@ -23,6 +23,7 @@ pub use types::*;
 #[allow(clippy::undocumented_unsafe_blocks)]
 mod tests {
     use crate::core::types::{Frequency, Tempo};
+    use crate::prelude::*;
     use crate::soundfont::Timbre;
 
     use super::deserializer::deserialize;
@@ -86,13 +87,13 @@ mod tests {
                 },
                 Event::Normal {
                     notes: vec![
-                        (
+                        Note(
                             unsafe { Frequency::new_unchecked(440.0) },
                             0.25,
                             Timbre::Default,
                             90,
                         ),
-                        (
+                        Note(
                             unsafe { Frequency::new_unchecked(261.625) },
                             1.5,
                             Timbre::Default,
@@ -102,7 +103,7 @@ mod tests {
                     delta_beat: 0.5,
                 },
                 Event::Normal {
-                    notes: vec![(
+                    notes: vec![Note(
                         unsafe { Frequency::new_unchecked(880.0) },
                         0.125,
                         Timbre::Default,
@@ -176,13 +177,13 @@ mod tests {
                     },
                     Event::Normal {
                         notes: vec![
-                            (
+                            Note(
                                 unsafe { Frequency::new_unchecked(440.0) },
                                 0.25,
                                 Timbre::Default,
                                 90,
                             ),
-                            (
+                            Note(
                                 unsafe { Frequency::new_unchecked(261.625) },
                                 1.5,
                                 Timbre::Default,
@@ -192,7 +193,7 @@ mod tests {
                         delta_beat: 0.5,
                     },
                     Event::Normal {
-                        notes: vec![(
+                        notes: vec![Note(
                             unsafe { Frequency::new_unchecked(880.0) },
                             0.125,
                             Timbre::Default,

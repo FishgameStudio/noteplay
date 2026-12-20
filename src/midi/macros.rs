@@ -25,7 +25,7 @@ macro_rules! event {
         $crate::midi::Event::Normal {
             delta_beat: $delta,
             notes: vec![$(
-                ($crate::core::note2freq($name),
+                $crate::midi::Note($crate::core::note2freq($name),
                 $dur,$crate::soundfont::Timbre::BrightAcousticPiano, 100)
             ),*],
         }
@@ -37,7 +37,7 @@ macro_rules! event {
         $crate::midi::Event::Normal {
             delta_beat: $delta,
             notes: vec![$(
-                ($crate::core::note2freq($name),
+                $crate::midi::Note($crate::core::note2freq($name),
                 $dur,$crate::soundfont::Timbre::$timbre, 100)
             ),*],
         }
@@ -49,7 +49,7 @@ macro_rules! event {
         $crate::midi::Event::Normal {
             delta_beat: $delta,
             notes: vec![$(
-                ($crate::core::note2freq($name),
+                $crate::midi::Note($crate::core::note2freq($name),
                 $dur,$crate::soundfont::Timbre::$timbre, $velocity)
             ),*],
         }
