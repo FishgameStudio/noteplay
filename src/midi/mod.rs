@@ -6,6 +6,7 @@ pub(crate) mod macros;
 pub(crate) mod play_handle;
 pub(crate) mod player;
 pub(crate) mod serializer;
+pub(crate) mod traits;
 pub(crate) mod types;
 
 pub use deserializer::*;
@@ -14,6 +15,7 @@ pub use macros::*;
 pub use play_handle::*;
 pub use player::*;
 pub use serializer::*;
+pub use traits::*;
 pub use types::*;
 
 #[cfg(test)]

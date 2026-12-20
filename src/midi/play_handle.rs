@@ -9,7 +9,7 @@
 //! block at a time. There is no polling thread and therefore no clock drift.
 
 use crate::Error;
-use crate::midi::types::NoteToMidiKey;
+use crate::midi::traits::NoteToMidiKey;
 use crate::midi::{Event, Midi, Note};
 use crate::soundfont::loader::load_soundfont_from_bytes;
 use crate::soundfont::types::Timbre;
