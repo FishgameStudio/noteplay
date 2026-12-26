@@ -179,7 +179,8 @@ pub fn is_valid_note(note: &str) -> bool {
     let Some(base) = bytes.next().map(|byte| byte.to_ascii_uppercase()) else {
         return false;
     };
-    if !matches!(base, b'C' | b'D' | b'E' | b'F' | b'G' | b'A' | b'B') {
+    // C D E F G A B
+    if !matches!(base, b'A'..=b'G') {
         return false;
     }
     let mut saw_octave = false;

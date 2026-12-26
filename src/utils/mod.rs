@@ -190,7 +190,8 @@ pub fn parse_chord(
     let base = it
         .next()
         .ok_or_else(|| Error::InvalidChord("Unknown root".into()))?;
-    if !matches!(base, 'C' | 'D' | 'E' | 'F' | 'G' | 'A' | 'B') {
+    // C D E F G A B
+    if !matches!(base, 'A'..='G') {
         error(&format!("Unknown chord root: {base}"))?;
     }
 
