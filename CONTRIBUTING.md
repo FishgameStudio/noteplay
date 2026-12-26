@@ -26,7 +26,7 @@ This project follows Rust community conventions. The rules below supplement `rus
 
 ### API Design
 
-- Public items require doc comments (`///`).
+- Public items require doc comments (`///`) and a code example.
 - Encode invariants into types, avoid runtime precondition checks.
 - Use `&self` / `&mut self` / `self` to express ownership clearly.
 - Return `Result` for recoverable errors; use dedicated error enums.
@@ -49,3 +49,4 @@ Please explain the title and the detail clearly, and don't add too many irreleva
 Note that if you have some breaking changes, please open an issue instead of a pull-request, we will consider the ideas. If it is applicable, we will leave a commit to allow you that you can certainly open a pull-request to submit your changes.
 To open a pull-request, please write a concise title for the PR and fill in the template. You can add some tags if applicable.
 Please open your pull request against the `dev` branch, **not `main`**.
+Please ensure that the CI workflow run is succeeded.
