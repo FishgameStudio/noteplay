@@ -8,6 +8,7 @@ This project follows Rust community conventions. The rules below supplement `rus
 
 ### General
 
+- Start your work at a own branch, for example `feat/add-new-feature`.
 - **DO NOT commit AI changes unless necessary.**
 - Run `cargo fmt` before submitting PRs to format your code.
 - Run `cargo clippy` and fix all warnings. Do not add `#[allow(...)]` unless you have a clear reason and comment it.
@@ -47,3 +48,4 @@ Please explain the title and the detail clearly, and don't add too many irreleva
 
 Note that if you have some breaking changes, please open an issue instead of a pull-request, we will consider the ideas. If it is applicable, we will leave a commit to allow you that you can certainly open a pull-request to submit your changes.
 To open a pull-request, please write a concise title for the PR and fill in the template. You can add some tags if applicable.
+Please open your pull request against the `dev` branch, **not `main`**.
