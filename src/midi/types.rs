@@ -19,7 +19,7 @@ pub struct Note(pub Frequency, pub f32, pub Timbre, pub i32);
 #[derive(Debug, Clone, Copy)]
 pub struct RawNote(pub Semitones, pub f32, pub Timbre, pub i32);
 
-/// A struct that stores fields in a normal event ([`Event::Normal`]).
+/// A struct that represent a [`Event::Normal`].
 #[derive(Debug, PartialEq, Clone)]
 pub struct NormalEvent {
     /// Notes to press in a beat.
@@ -475,7 +475,7 @@ impl Default for Midi {
     }
 }
 
-/// A struct that stores fields in the [`EventRaw::Normal`].
+/// A struct that represent a [`EventRaw::Normal`].
 #[derive(Debug, Clone, Copy)]
 pub struct NormalEventRaw<'a> {
     /// Notes to press in a beat.
