@@ -22,11 +22,11 @@ pub(crate) fn make_synth(
     let settings = SynthesizerSettings::new(44100);
     let mut synth = Synthesizer::new(sf, &settings)?;
 
-    // This gadget always be `None` with insider calls, idk why.
-    // And everything would looks fine later...
-    let prog = timbre.to_program().unwrap_or(0);
-    // Update the timbre
-    synth.process_midi_message(CHANNEL, 0xC0, prog.cast_signed(), 0);
+    // Update if specified a valid timbre.
+    if let Some(prog) = timbre.to_program() {
+        // Update the timbre
+        synth.process_midi_message(CHANNEL, 0xC0, prog.cast_signed(), 0);
+    }
 
     Ok((synth, settings))
 }
